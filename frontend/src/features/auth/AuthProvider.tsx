@@ -13,6 +13,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true)
   const [profileError, setProfileError] = useState<string | null>(null)
   const [flashMessage, setFlashMessage] = useState<string | null>(null)
+  const [authRequested, setAuthRequested] = useState(false)
 
   const accessToken = session?.access_token ?? null
 
@@ -81,12 +82,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       profileError,
       flashMessage,
+      authRequested,
+      clearAuthRequest() {
+        setAuthRequested(false)
+      },
       clearFlash() {
         setFlashMessage(null)
       },
       async signIn(email, password) {
         const { error } = await supabase.auth.signInWithPassword({ email, password })
         if (error) return { ok: false, message: toAuthMessage(error), code: error.code }
+        setAuthRequested(false)
         return { ok: true }
       },
       async signUp(email, password) {
@@ -128,12 +134,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setSession(null)
         setProfile(null)
         setFlashMessage('密码已重置，请使用新密码登录。')
+        setAuthRequested(true)
         return { ok: true }
       },
       async signOut() {
         await supabase.auth.signOut({ scope: 'global' })
         setSession(null)
         setProfile(null)
+        setAuthRequested(false)
       },
       refreshProfile,
       async saveNickname(nickname) {

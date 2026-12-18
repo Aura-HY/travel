@@ -1,0 +1,127 @@
+import { useState } from 'react'
+import type { ReactNode } from 'react'
+import { useAuth } from '../auth/useAuth'
+
+type HomeTab = 'home' | 'discover' | 'ai' | 'me'
+
+interface HomePageProps {
+  onOpenTab: (tab: HomeTab) => void
+}
+
+const quickActions = [
+  { label: '记一笔', hint: '随手记账', tone: 'grass', icon: 'wallet' },
+  { label: '行李清单', hint: '出发前检查', tone: 'sky', icon: 'list' },
+  { label: '随途记', hint: '留住这一刻', tone: 'cream', icon: 'note' },
+  { label: '小帮手', hint: '酒店与票务', tone: 'sky', icon: 'compass' },
+]
+
+function QuickIcon({ name }: { name: string }) {
+  const paths: Record<string, ReactNode> = {
+    wallet: (
+      <>
+        <rect x="3.5" y="6" width="17" height="13" rx="3.5" />
+        <path d="M3.5 10h17" />
+        <circle cx="16.5" cy="14.5" r="1.1" fill="currentColor" stroke="none" />
+      </>
+    ),
+    list: (
+      <>
+        <rect x="5" y="4" width="14" height="17" rx="3.5" />
+        <path d="M9 9h6M9 13h6M9 17h3.5" />
+      </>
+    ),
+    note: (
+      <>
+        <path d="M5 4.5h9l5 5V20H5z" />
+        <path d="M14 4.5V10h5M8 14h8M8 17h5" />
+      </>
+    ),
+    compass: (
+      <>
+        <circle cx="12" cy="12" r="8.5" />
+        <path d="m15.5 8.5-2 5-5 2 2-5z" />
+      </>
+    ),
+  }
+  return <svg viewBox="0 0 24 24" aria-hidden="true">{paths[name]}</svg>
+}
+
+export function HomePage({ onOpenTab }: HomePageProps) {
+  const { profile, user } = useAuth()
+  const [notice, setNotice] = useState<string | null>(null)
+  const nickname = profile?.nickname ?? user?.email?.split('@')[0] ?? '旅行者'
+
+  const openNewTrip = () => {
+    setNotice('新建旅程即将接入，先去看看旅行灵感吧。')
+    onOpenTab('discover')
+  }
+
+  return (
+    <section className="home-page" aria-labelledby="home-title">
+      <div className="home-greeting">
+        <p className="eyebrow">A SOFT PLACE TO START</p>
+        <h1 id="home-title">嗨，{nickname}</h1>
+        <p className="tagline">今天想去哪里走走？</p>
+      </div>
+
+      <button type="button" className="home-primary" onClick={openNewTrip}>
+        <span>
+          <span className="home-primary-kicker">START A LITTLE JOURNEY</span>
+          <strong>新建旅程</strong>
+          <small>写下目的地，慢慢规划</small>
+        </span>
+        <span className="home-primary-arrow" aria-hidden="true">
+          →
+        </span>
+      </button>
+      {notice ? (
+        <p className="auth-notice" role="status">
+          {notice}
+        </p>
+      ) : null}
+
+      <ul className="quick-grid home-quick-grid" aria-label="快捷功能">
+        {quickActions.map((action) => (
+          <li key={action.label} className={`quick-card quick-card--${action.tone}`}>
+            <button type="button" className="quick-button" onClick={() => onOpenTab('ai')}>
+              <span className={`icon-tile icon-tile--${action.tone}`}>
+                <QuickIcon name={action.icon} />
+              </span>
+              <span className="quick-label">{action.label}</span>
+              <span className="quick-hint">{action.hint}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <div className="section-heading home-section-heading">
+        <div>
+          <h2>我的旅程</h2>
+          <p className="section-subtitle">每一趟，都值得慢慢记住</p>
+        </div>
+        <button type="button" className="text-button" onClick={() => onOpenTab('ai')}>
+          查看全部
+        </button>
+      </div>
+
+      <div className="empty-state empty-state--compact">
+        <span className="empty-orb" aria-hidden="true" />
+        <h3>还没有旅程</h3>
+        <p>从一句话开始，把想去的地方变成一段行程。</p>
+        <button type="button" className="secondary-button" onClick={openNewTrip}>
+          新建一段旅程
+        </button>
+      </div>
+
+      <div className="home-reminder">
+        <span className="icon-tile icon-tile--grass">
+          <QuickIcon name="list" />
+        </span>
+        <div>
+          <strong>出发前，检查一下必备物品</strong>
+          <p>行李清单会帮你记住证件、充电器和常用药。</p>
+        </div>
+      </div>
+    </section>
+  )
+}

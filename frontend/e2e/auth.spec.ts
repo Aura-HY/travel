@@ -58,9 +58,14 @@ async function signUpAndVerify(email: string, password: string): Promise<void> {
   if (!verify.ok) throw new Error(`verify failed: ${verify.status}`)
 }
 
+async function openLogin(page: import('@playwright/test').Page) {
+  await page.goto('/')
+  await page.getByRole('button', { name: '登录 / 注册' }).click()
+}
+
 test.describe('认证页面（移动端视口）', () => {
   test('展示登录页并校验邮箱格式', async ({ page }) => {
-    await page.goto('/')
+    await openLogin(page)
 
     await expect(page.getByRole('heading', { name: '欢迎回来' })).toBeVisible()
     await expect(page.getByText('慢慢游 · 轻量旅行')).toBeVisible()
@@ -74,7 +79,7 @@ test.describe('认证页面（移动端视口）', () => {
   })
 
   test('登录失败时显示统一错误提示', async ({ page }) => {
-    await page.goto('/')
+    await openLogin(page)
 
     await page.getByLabel('邮箱').fill(`e2e-nonexistent-${Date.now()}@example.com`)
     await page.getByLabel('密码').fill(PASSWORD)
@@ -84,7 +89,7 @@ test.describe('认证页面（移动端视口）', () => {
   })
 
   test('注册模式校验两次密码一致', async ({ page }) => {
-    await page.goto('/')
+    await openLogin(page)
     await page.getByRole('button', { name: '还没有账号？去注册' }).click()
 
     await page.getByLabel('邮箱').fill('e2e-register@example.com')
@@ -99,7 +104,7 @@ test.describe('认证页面（移动端视口）', () => {
     test.setTimeout(60_000)
     const email = `e2e-signup-${Date.now()}@example.com`
 
-    await page.goto('/')
+    await openLogin(page)
     await page.getByRole('button', { name: '还没有账号？去注册' }).click()
     await page.getByLabel('邮箱').fill(email)
     await page.getByLabel('密码', { exact: true }).fill(PASSWORD)
@@ -113,7 +118,8 @@ test.describe('认证页面（移动端视口）', () => {
     await page.getByLabel('验证码').fill(code)
     await page.getByRole('button', { name: '完成验证' }).click()
 
-    await expect(page.getByText(email)).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByRole('navigation', { name: '主导航' })).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByText('新建旅程')).toBeVisible()
   })
 
   test('忘记密码后使用邮件 OTP 重置并登录', async ({ page }) => {
@@ -121,7 +127,7 @@ test.describe('认证页面（移动端视口）', () => {
     const email = `e2e-reset-${Date.now()}@example.com`
     await signUpAndVerify(email, PASSWORD)
 
-    await page.goto('/')
+    await openLogin(page)
     await page.getByRole('button', { name: '忘记密码？' }).click()
     await page.getByLabel('邮箱').fill(email)
     await page.getByRole('button', { name: '发送验证码' }).click()
@@ -139,6 +145,7 @@ test.describe('认证页面（移动端视口）', () => {
     await page.getByLabel('邮箱').fill(email)
     await page.getByLabel('密码').fill(NEW_PASSWORD)
     await page.getByRole('button', { name: '登录' }).click()
-    await expect(page.getByText(email)).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByRole('navigation', { name: '主导航' })).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByText('新建旅程')).toBeVisible()
   })
 })

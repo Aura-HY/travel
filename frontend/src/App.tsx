@@ -3,100 +3,151 @@ import type { FormEvent } from 'react'
 import { AuthProvider } from './features/auth/AuthProvider'
 import { AuthPage } from './features/auth/AuthPage'
 import { useAuth } from './features/auth/useAuth'
+import { DiscoverPage } from './features/discover/DiscoverPage'
+import { HomePage } from './features/home/HomePage'
 
-type QuickIconName = 'map' | 'wallet' | 'note'
+type Tab = 'home' | 'discover' | 'ai' | 'me'
 
-type QuickAction = {
-  label: string
-  hint: string
-  tone: 'sky' | 'grass' | 'cream'
-  icon: QuickIconName
-}
-
-const quickActions: QuickAction[] = [
-  { label: '新建旅程', hint: '从一句话开始', tone: 'sky', icon: 'map' },
-  { label: '记一笔', hint: '随手记下花费', tone: 'grass', icon: 'wallet' },
-  { label: '备忘录', hint: '收纳灵感与清单', tone: 'cream', icon: 'note' },
+const tabs: Array<{ id: Tab; label: string; icon: 'home' | 'compass' | 'sparkle' | 'user' }> = [
+  { id: 'home', label: '首页', icon: 'home' },
+  { id: 'discover', label: '发现', icon: 'compass' },
+  { id: 'ai', label: 'AI规划', icon: 'sparkle' },
+  { id: 'me', label: '我的', icon: 'user' },
 ]
 
-function QuickIcon({ name }: { name: QuickIconName }) {
-  if (name === 'map') {
+function TabIcon({ name }: { name: 'home' | 'compass' | 'sparkle' | 'user' }) {
+  if (name === 'home') {
     return (
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-        <path d="M4 6.5 9 4l6 2.5L20 4v13.5L15 20l-6-2.5L4 20V6.5Z" />
-        <path d="M9 4v13.5M15 6.5V20" />
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m4 11 8-7 8 7v8.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19.5Z" />
+        <path d="M9.5 21v-6h5v6" />
       </svg>
     )
   }
-
-  if (name === 'wallet') {
+  if (name === 'compass') {
     return (
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-        <rect x="3.5" y="6" width="17" height="13" rx="3.5" />
-        <path d="M3.5 10h17" />
-        <circle cx="16.5" cy="14.5" r="1.1" fill="currentColor" stroke="none" />
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="8.5" />
+        <path d="m15.5 8.5-2 5-5 2 2-5z" />
       </svg>
     )
   }
-
+  if (name === 'sparkle') {
+    return (
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7Z" />
+        <path d="m18.5 16 .7 2.3 2.3.7-2.3.7-.7 2.3-.7-2.3-2.3-.7 2.3-.7Z" />
+      </svg>
+    )
+  }
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <rect x="5" y="4" width="14" height="17" rx="3.5" />
-      <path d="M9 9h6M9 13h6M9 17h3.5" />
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="8" r="3.4" />
+      <path d="M5 20c.7-3.6 3.2-5.4 7-5.4s6.3 1.8 7 5.4" />
     </svg>
   )
 }
 
-function HomeShell() {
-  const { user, profile, profileError, signOut, saveNickname } = useAuth()
-  const [nickname, setNickname] = useState('')
+function BrandBar({ guest = false, onLogin }: { guest?: boolean; onLogin?: () => void }) {
+  return (
+    <header className="topbar">
+      <div className="brand">
+        <span className="brand-mark" aria-hidden="true" />
+        <span>AITravel</span>
+      </div>
+      {guest ? (
+        <button type="button" className="chip chip-button" onClick={onLogin}>
+          登录 / 注册
+        </button>
+      ) : (
+        <span className="chip">慢慢游</span>
+      )}
+    </header>
+  )
+}
+
+function TabBar({ active, onChange }: { active: Tab; onChange: (tab: Tab) => void }) {
+  return (
+    <nav className="tab-bar" aria-label="主导航">
+      {tabs.map((tab) => (
+        <button
+          type="button"
+          key={tab.id}
+          className={`tab-item ${active === tab.id ? 'tab-item--active' : ''}`}
+          onClick={() => onChange(tab.id)}
+          aria-current={active === tab.id ? 'page' : undefined}
+        >
+          <TabIcon name={tab.icon} />
+          <span>{tab.label}</span>
+        </button>
+      ))}
+    </nav>
+  )
+}
+
+function LoginPrompt({ message, onLogin }: { message: string; onLogin: () => void }) {
+  return (
+    <div className="empty-state">
+      <span className="empty-orb" aria-hidden="true" />
+      <h2>登录后再出发</h2>
+      <p>{message}</p>
+      <button type="button" className="primary-button" onClick={onLogin}>
+        登录 / 注册
+      </button>
+    </div>
+  )
+}
+
+function AiPlaceholder() {
+  return (
+    <section className="placeholder-page">
+      <p className="eyebrow">PLAN IT SLOWLY</p>
+      <h1>AI 规划</h1>
+      <div className="empty-state empty-state--compact">
+        <span className="empty-orb" aria-hidden="true" />
+        <h3>小慢正在准备中</h3>
+        <p>接下来可以从一句话开始，生成可保存的逐日行程。</p>
+      </div>
+    </section>
+  )
+}
+
+function MePage() {
+  const { user, profile, loading, signOut, saveNickname } = useAuth()
+  const [nickname, setNickname] = useState(profile?.nickname ?? '')
   const [syncedNickname, setSyncedNickname] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const [saveMessage, setSaveMessage] = useState<string | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
 
-  // 官方推荐的“渲染期间根据 props/state 同步”模式，避免在 effect 里直接 setState。
   const profileNickname = profile?.nickname ?? ''
   if (profileNickname !== syncedNickname) {
     setSyncedNickname(profileNickname)
     setNickname(profileNickname)
   }
 
-  const handleSaveNickname = async (event: FormEvent<HTMLFormElement>) => {
+  const handleSave = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setSaving(true)
-    setSaveMessage(null)
+    setMessage(null)
     try {
       await saveNickname(nickname)
-      setSaveMessage('昵称已更新')
+      setMessage('昵称已更新')
     } catch (error) {
-      setSaveMessage(error instanceof Error ? error.message : '保存昵称失败')
+      setMessage(error instanceof Error ? error.message : '保存昵称失败')
     } finally {
       setSaving(false)
     }
   }
 
   return (
-    <>
-      <header className="topbar">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true" />
-          <span>AITravel</span>
-        </div>
-        <button type="button" className="chip chip-button" onClick={() => void signOut()}>
-          退出登录
-        </button>
-      </header>
+    <section className="me-page">
+      <p className="eyebrow">MY LITTLE WORLD</p>
+      <h1>{profile?.nickname ?? '旅行者'}的小世界</h1>
+      <p className="tagline">{user?.email ?? '登录后，收藏你的旅行与小美好。'}</p>
 
-      <section className="hero-card" aria-labelledby="hero-title">
-        <span className="hero-blob" aria-hidden="true" />
-        <p className="eyebrow">慢慢游 · 轻量旅行</p>
-        <h1 id="hero-title">{profile?.nickname ?? '旅行者'}，今天也适合出门走走</h1>
-        <p className="tagline">{profileError ?? '把每一次出发，安排得松弛一点。'}</p>
-        {user?.email ? <p className="account-email">{user.email}</p> : null}
-        <span className="hero-sticker">轻装出发</span>
-      </section>
+      {loading ? <p className="load-more-state">正在加载…</p> : null}
 
-      <form className="nickname-form" onSubmit={handleSaveNickname}>
+      <form className="nickname-form" onSubmit={handleSave}>
         <label className="field">
           <span className="field-label">昵称</span>
           <input
@@ -109,27 +160,90 @@ function HomeShell() {
         <button type="submit" className="primary-button" disabled={saving}>
           {saving ? '保存中…' : '保存昵称'}
         </button>
-        {saveMessage ? (
+        {message ? (
           <p className="auth-notice" role="status">
-            {saveMessage}
+            {message}
           </p>
         ) : null}
       </form>
 
-      <ul className="quick-grid" aria-label="快捷入口预览">
-        {quickActions.map((action) => (
-          <li key={action.label} className={`quick-card quick-card--${action.tone}`}>
-            <span className={`icon-tile icon-tile--${action.tone}`}>
-              <QuickIcon name={action.icon} />
-            </span>
-            <span className="quick-label">{action.label}</span>
-            <span className="quick-hint">{action.hint}</span>
-          </li>
-        ))}
-      </ul>
+      <div className="menu-group">
+        <div className="menu-row">
+          <span>我的旅程</span>
+          <small>0 段</small>
+        </div>
+        <div className="menu-row">
+          <span>我的收藏</span>
+          <small>旅行灵感知识库</small>
+        </div>
+        <div className="menu-row">
+          <span>我的发布</span>
+          <small>还没有发布</small>
+        </div>
+      </div>
 
-      <p className="status">工程基线已就绪</p>
-    </>
+      <button type="button" className="secondary-button full-width" onClick={() => void signOut()}>
+        退出登录
+      </button>
+    </section>
+  )
+}
+
+function GuestShell() {
+  const { authRequested, clearAuthRequest } = useAuth()
+  const [tab, setTab] = useState<Tab>('discover')
+  const [showAuth, setShowAuth] = useState(authRequested)
+
+  const closeAuth = () => {
+    setShowAuth(false)
+    clearAuthRequest()
+  }
+
+  if (showAuth) {
+    return (
+      <main className="app-shell">
+        <button type="button" className="text-button guest-back" onClick={closeAuth}>
+          ← 先逛逛
+        </button>
+        <AuthPage />
+      </main>
+    )
+  }
+
+  return (
+    <main className="app-shell">
+      <BrandBar guest onLogin={() => setShowAuth(true)} />
+      <div className="app-content">
+        {tab === 'discover' ? <DiscoverPage /> : null}
+        {tab === 'home' ? (
+          <LoginPrompt message="登录后可以管理你的旅程和旅行记录。" onLogin={() => setShowAuth(true)} />
+        ) : null}
+        {tab === 'ai' ? (
+          <LoginPrompt message="登录后使用 AI 规划，保存属于你的行程。" onLogin={() => setShowAuth(true)} />
+        ) : null}
+        {tab === 'me' ? (
+          <LoginPrompt message="登录后查看收藏、发布和旅行偏好。" onLogin={() => setShowAuth(true)} />
+        ) : null}
+      </div>
+      <TabBar active={tab} onChange={setTab} />
+    </main>
+  )
+}
+
+function UserShell() {
+  const [tab, setTab] = useState<Tab>('home')
+
+  return (
+    <main className="app-shell">
+      <BrandBar />
+      <div className="app-content">
+        {tab === 'home' ? <HomePage onOpenTab={setTab} /> : null}
+        {tab === 'discover' ? <DiscoverPage /> : null}
+        {tab === 'ai' ? <AiPlaceholder /> : null}
+        {tab === 'me' ? <MePage /> : null}
+      </div>
+      <TabBar active={tab} onChange={setTab} />
+    </main>
   )
 }
 
@@ -144,7 +258,7 @@ function Shell() {
     )
   }
 
-  return <main className="app-shell">{user ? <HomeShell /> : <AuthPage />}</main>
+  return user ? <UserShell /> : <GuestShell />
 }
 
 function App() {

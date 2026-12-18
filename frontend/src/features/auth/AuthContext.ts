@@ -11,6 +11,8 @@ export interface AuthContextValue {
   loading: boolean
   profileError: string | null
   flashMessage: string | null
+  authRequested: boolean
+  clearAuthRequest: () => void
   clearFlash: () => void
   signIn: (email: string, password: string) => Promise<AuthActionResult>
   signUp: (
