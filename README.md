@@ -19,7 +19,7 @@ frontend/            React + Vite + TypeScript + Capacitor（含 android/ 原生
   src/               页面与组件；index.css 定义视觉 tokens
   capacitor.config.ts
 backend/             Spring Boot（Maven；mvnw / mvnw.cmd；JDBC PostgreSQL + Redis）
-supabase/            Supabase 本地栈配置（config.jsonc）、migrations/、seed.sql、邮件模板
+supabase/            Supabase 本地栈配置（config.jsonc）、local/（云端 public schema 基线 + fixtures）、邮件模板
 docker-compose.yml   本地 Redis
 ```
 
@@ -28,9 +28,10 @@ docker-compose.yml   本地 Redis
 ```powershell
 # 1) 本地 Supabase 栈（Postgres/Auth/REST/Storage/Studio/Mailpit），在 travel/ 目录：
 npm install
-npm run db:start     # 首次会拉取镜像；完成后见 supabase status 输出
-npm run infra:up     # 启动 Redis
-npm run db:reset     # 重建本地库并应用 migrations + seed（可重复）
+npm run db:start        # 首次会拉取镜像；完成后见 supabase status 输出
+npm run infra:up       # 启动 Redis
+npm run db:reset       # 重建本地库（仅本地）
+npm run db:local:setup # 应用 supabase/local/schema.sql + fixtures.sql（测试数据）
 
 # 2) 前端
 cd frontend
@@ -39,13 +40,24 @@ npm run dev          # 本地开发
 npm run typecheck
 npm run lint
 npm run test         # Vitest
+npm run test:e2e     # Playwright + Edge（需要本地栈；发现页 E2E 需要后端运行）
 npm run build
 npm run cap:sync     # 构建并同步到 android/（仅真机/APK/原生配置变更时需要）
 
 # 3) 后端（JAVA_HOME 需指向 JDK 17+；本机默认 JDK 11 时可 set "JAVA_HOME=" 用 PATH 的 Java 17）
 cd backend
-.\mvnw.cmd test      # 含 InfraIntegrationTests：连本地 Postgres(54322) 与 Redis(6379)
+.\mvnw.cmd test      # 本地测试：连本地 Postgres(54322) 与 Redis(6379)
 ```
+
+发现页的团队联调使用云端数据：后端通过环境变量连接云端 Session Pooler（不要把密码写入仓库）：
+
+```powershell
+$env:DB_URL='jdbc:postgresql://aws-1-us-east-2.pooler.supabase.com:5432/postgres?sslmode=require'
+$env:DB_USERNAME='postgres.<project-ref>'
+$env:DB_PASSWORD='<db-password>'
+```
+
+云端只读发现页；**禁止对云端执行 `supabase db reset` 或 seed**。当前云端有 229 篇 `travel_note` 和 1,874 张图片 URL；221 个 `users` 保留为虚拟作者，真实登录用户通过 `auth_uid` 映射。
 
 在上级目录 `旅行设计/` 运行一键验证：`node scripts/verify.mjs`（自动启动本地栈、重置迁移、启动 Redis，再跑前后端检查）。
 
