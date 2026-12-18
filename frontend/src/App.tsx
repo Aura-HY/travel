@@ -4,6 +4,7 @@ import { AuthProvider } from './features/auth/AuthProvider'
 import { AuthPage } from './features/auth/AuthPage'
 import { useAuth } from './features/auth/useAuth'
 import { DiscoverPage } from './features/discover/DiscoverPage'
+import { NoteDetailPage } from './features/discover/NoteDetailPage'
 import { HomePage } from './features/home/HomePage'
 
 type Tab = 'home' | 'discover' | 'ai' | 'me'
@@ -193,6 +194,7 @@ function GuestShell() {
   const { authRequested, clearAuthRequest } = useAuth()
   const [tab, setTab] = useState<Tab>('discover')
   const [showAuth, setShowAuth] = useState(authRequested)
+  const [openNoteId, setOpenNoteId] = useState<number | null>(null)
 
   const closeAuth = () => {
     setShowAuth(false)
@@ -210,11 +212,17 @@ function GuestShell() {
     )
   }
 
+  if (openNoteId !== null) {
+    return <NoteDetailPage noteId={openNoteId} onBack={() => setOpenNoteId(null)} />
+  }
+
   return (
     <main className="app-shell">
       <BrandBar guest onLogin={() => setShowAuth(true)} />
       <div className="app-content">
-        {tab === 'discover' ? <DiscoverPage /> : null}
+        {tab === 'discover' ? (
+          <DiscoverPage onOpenNote={setOpenNoteId} />
+        ) : null}
         {tab === 'home' ? (
           <LoginPrompt message="登录后可以管理你的旅程和旅行记录。" onLogin={() => setShowAuth(true)} />
         ) : null}
@@ -233,10 +241,15 @@ function GuestShell() {
 function UserShell() {
   const [tab, setTab] = useState<Tab>('home')
   const [discoverCity, setDiscoverCity] = useState<string | undefined>(undefined)
+  const [openNoteId, setOpenNoteId] = useState<number | null>(null)
 
   const openDiscover = (city?: string) => {
     setDiscoverCity(city)
     setTab('discover')
+  }
+
+  if (openNoteId !== null) {
+    return <NoteDetailPage noteId={openNoteId} onBack={() => setOpenNoteId(null)} />
   }
 
   return (
@@ -244,7 +257,9 @@ function UserShell() {
       <BrandBar />
       <div className="app-content">
         {tab === 'home' ? <HomePage onOpenTab={setTab} onOpenDiscover={openDiscover} /> : null}
-        {tab === 'discover' ? <DiscoverPage initialCity={discoverCity} /> : null}
+        {tab === 'discover' ? (
+          <DiscoverPage initialCity={discoverCity} onOpenNote={setOpenNoteId} />
+        ) : null}
         {tab === 'ai' ? <AiPlaceholder /> : null}
         {tab === 'me' ? <MePage /> : null}
       </div>

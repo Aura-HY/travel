@@ -39,6 +39,25 @@ export interface NoteLocation {
   count: number
 }
 
+export interface NoteDetail {
+  id: number
+  authorNickname: string
+  authorAvatarUrl: string | null
+  city: string
+  title: string
+  body: string
+  images: string[]
+  tags: string[]
+  likeCount: number
+  commentCount: number
+  collectedCount: number
+  createdAt: string
+}
+
+export async function fetchNoteDetail(id: number): Promise<NoteDetail> {
+  return apiFetch<NoteDetail>(`/notes/${id}`, null)
+}
+
 export async function fetchLocations(): Promise<NoteLocation[]> {
   return apiFetch<NoteLocation[]>('/notes/locations', null)
 }

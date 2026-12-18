@@ -6,7 +6,13 @@ import { NoteCard } from './NoteCard'
 
 const ALL_CITIES = '全部城市'
 
-export function DiscoverPage({ initialCity = ALL_CITIES }: { initialCity?: string }) {
+export function DiscoverPage({
+  initialCity = ALL_CITIES,
+  onOpenNote,
+}: {
+  initialCity?: string
+  onOpenNote?: (id: number) => void
+}) {
   const [locations, setLocations] = useState<NoteLocation[]>([])
   const [city, setCity] = useState(initialCity)
   const [keywordInput, setKeywordInput] = useState('')
@@ -191,7 +197,7 @@ export function DiscoverPage({ initialCity = ALL_CITIES }: { initialCity?: strin
         <>
           <div className="note-grid" aria-label="笔记列表">
             {notes.map((note) => (
-              <NoteCard note={note} key={note.id} />
+              <NoteCard note={note} key={note.id} onOpen={() => onOpenNote?.(note.id)} />
             ))}
           </div>
 

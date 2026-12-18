@@ -1,24 +1,6 @@
 import { useEffect, useState } from 'react'
+import { resolveImageUrl } from '../../lib/images'
 import type { NoteSummary } from '../../lib/notes'
-
-const IMAGE_PROXY = (import.meta.env.VITE_IMAGE_PROXY as string | undefined)?.trim() || 'https://wsrv.nl/?url='
-
-function resolveCoverUrl(raw: string | null): string | null {
-  if (!raw) return null
-  if (raw.startsWith('/')) return null
-  try {
-    const parsed = new URL(raw)
-    const isHttp = parsed.protocol === 'http:' || parsed.protocol === 'https:'
-    if (!isHttp) return null
-    if (IMAGE_PROXY && parsed.hostname === 'huggingface.co') {
-      const suffix = IMAGE_PROXY.includes('wsrv.nl') ? '&w=640&output=webp' : ''
-      return `${IMAGE_PROXY}${encodeURIComponent(raw)}${suffix}`
-    }
-    return raw
-  } catch {
-    return null
-  }
-}
 
 function formatDate(value: string): string {
   const date = new Date(value)
@@ -27,7 +9,7 @@ function formatDate(value: string): string {
 }
 
 function NoteCover({ note }: { note: NoteSummary }) {
-  const source = resolveCoverUrl(note.coverImageUrl)
+  const source = resolveImageUrl(note.coverImageUrl)
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
@@ -50,9 +32,9 @@ function NoteCover({ note }: { note: NoteSummary }) {
   )
 }
 
-export function NoteCard({ note }: { note: NoteSummary }) {
+export function NoteCard({ note, onOpen }: { note: NoteSummary; onOpen?: () => void }) {
   return (
-    <article className="note-card">
+    <button type="button" className="note-card" onClick={onOpen} aria-label={`打开笔记：${note.title}`}>
       <NoteCover note={note} />
       <div className="note-card-body">
         <p className="note-meta">
@@ -71,6 +53,6 @@ export function NoteCard({ note }: { note: NoteSummary }) {
         </div>
         <time dateTime={note.createdAt}>{formatDate(note.createdAt)}</time>
       </div>
-    </article>
+    </button>
   )
 }

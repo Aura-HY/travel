@@ -18,6 +18,16 @@ test.describe('发现页（移动端）', () => {
 
     await page.getByRole('button', { name: '重置筛选' }).click()
     await expect(page.locator('.note-card:not(.note-card--skeleton)').first()).toBeVisible({ timeout: 15_000 })
+
+    const firstCard = page.locator('.note-card:not(.note-card--skeleton)').first()
+    const firstTitle = (await firstCard.locator('h2').textContent())?.trim() ?? ''
+    await firstCard.click()
+    await expect(page.getByRole('heading', { name: firstTitle })).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByRole('button', { name: '← 返回' })).toBeVisible()
+
+    await page.getByRole('button', { name: '← 返回' }).click()
+    await expect(page.getByRole('heading', { name: '发现' })).toBeVisible({ timeout: 15_000 })
+
     await page.screenshot({ path: 'test-results/discover.png', fullPage: true })
   })
 })
