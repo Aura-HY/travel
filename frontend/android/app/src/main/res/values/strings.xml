@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">AITravel</string>
+    <string name="title_activity_main">AITravel</string>
+    <string name="package_name">com.aitravel.app</string>
+    <string name="custom_url_scheme">com.aitravel.app</string>
+</resources>
