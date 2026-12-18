@@ -12,6 +12,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<MeProfile | null>(null)
   const [loading, setLoading] = useState(true)
   const [profileError, setProfileError] = useState<string | null>(null)
+  const [flashMessage, setFlashMessage] = useState<string | null>(null)
 
   const accessToken = session?.access_token ?? null
 
@@ -79,18 +80,58 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       profile,
       loading,
       profileError,
+      flashMessage,
+      clearFlash() {
+        setFlashMessage(null)
+      },
       async signIn(email, password) {
         const { error } = await supabase.auth.signInWithPassword({ email, password })
-        if (error) return { ok: false, message: toAuthMessage(error) }
+        if (error) return { ok: false, message: toAuthMessage(error), code: error.code }
         return { ok: true }
       },
       async signUp(email, password) {
         const { data, error } = await supabase.auth.signUp({ email, password })
-        if (error) return { ok: false, message: toAuthMessage(error) }
+        if (error) return { ok: false, message: toAuthMessage(error), code: error.code }
         return { ok: true, needsEmailConfirmation: data.session === null }
       },
+      async verifyEmailOtp(email, token) {
+        const { error } = await supabase.auth.verifyOtp({ email, token, type: 'signup' })
+        if (error) return { ok: false, message: toOtpMessage(error), code: error.code }
+        return { ok: true }
+      },
+      async resendVerification(email) {
+        const { error } = await supabase.auth.resend({ type: 'signup', email })
+        if (error) return { ok: false, message: toOtpMessage(error), code: error.code }
+        return { ok: true }
+      },
+      async sendPasswordReset(email) {
+        const { error } = await supabase.auth.resetPasswordForEmail(email)
+        if (error) return { ok: false, message: toOtpMessage(error), code: error.code }
+        // 不泄露邮箱是否存在：即使未注册也返回成功提示。
+        return { ok: true }
+      },
+      async resetPasswordWithOtp(email, token, password) {
+        const { error: verifyError } = await supabase.auth.verifyOtp({
+          email,
+          token,
+          type: 'recovery',
+        })
+        if (verifyError) {
+          return { ok: false, message: toOtpMessage(verifyError), code: verifyError.code }
+        }
+        const { error: updateError } = await supabase.auth.updateUser({ password })
+        if (updateError) {
+          return { ok: false, message: toPasswordMessage(updateError), code: updateError.code }
+        }
+        // 改密后撤销全部会话（含当前 recovery 会话），强制用新密码重新登录。
+        await supabase.auth.signOut({ scope: 'global' })
+        setSession(null)
+        setProfile(null)
+        setFlashMessage('密码已重置，请使用新密码登录。')
+        return { ok: true }
+      },
       async signOut() {
-        await supabase.auth.signOut()
+        await supabase.auth.signOut({ scope: 'global' })
         setSession(null)
         setProfile(null)
       },
@@ -102,7 +143,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return next
       },
     }
-  }, [accessToken, loading, profile, profileError, refreshProfile, session])
+  }, [accessToken, flashMessage, loading, profile, profileError, refreshProfile, session])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
@@ -126,4 +167,37 @@ function toAuthMessage(error: { code?: string; message?: string }): string {
     return '网络异常，请重试'
   }
   return '操作未完成，请重试'
+}
+
+function toOtpMessage(error: { code?: string; message?: string }): string {
+  const code = error.code ?? ''
+  const message = (error.message ?? '').toLowerCase()
+  if (code === 'otp_expired' || message.includes('expired') || message.includes('invalid')) {
+    return '验证码已失效，请重新获取'
+  }
+  if (code === 'over_email_send_rate_limit' || message.includes('email rate limit')) {
+    return '发送过于频繁，请稍后再试'
+  }
+  if (code === 'over_request_rate_limit' || message.includes('rate limit')) {
+    return '操作过于频繁，请稍后重试'
+  }
+  if (code === 'email_address_invalid' || message.includes('invalid email')) {
+    return '邮箱地址无效'
+  }
+  if (message.includes('fetch') || message.includes('network')) {
+    return '网络异常，请重试'
+  }
+  return '操作未完成，请重试'
+}
+
+function toPasswordMessage(error: { code?: string; message?: string }): string {
+  const code = error.code ?? ''
+  const message = (error.message ?? '').toLowerCase()
+  if (code === 'same_password' || message.includes('same password')) {
+    return '新密码不能与旧密码相同'
+  }
+  if (message.includes('password')) {
+    return '密码不符合要求，请重新设置'
+  }
+  return toOtpMessage(error)
 }
