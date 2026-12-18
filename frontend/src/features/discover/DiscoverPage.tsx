@@ -10,9 +10,11 @@ const ALL_CITIES = '全部城市'
 export function DiscoverPage({
   initialCity = ALL_CITIES,
   onOpenNote,
+  likeUpdate = null,
 }: {
   initialCity?: string
   onOpenNote?: (id: number) => void
+  likeUpdate?: { id: number; likeCount: number } | null
 }) {
   const [locations, setLocations] = useState<NoteLocation[]>([])
   const [city, setCity] = useState(initialCity)
@@ -27,6 +29,16 @@ export function DiscoverPage({
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null)
   const requestRef = useRef(0)
   const sentinelRef = useRef<HTMLDivElement | null>(null)
+  const [appliedLikeUpdate, setAppliedLikeUpdate] = useState(likeUpdate)
+
+  if (appliedLikeUpdate !== likeUpdate) {
+    setAppliedLikeUpdate(likeUpdate)
+    if (likeUpdate) {
+      setNotes((current) => current.map((note) => note.id === likeUpdate.id
+        ? { ...note, likeCount: likeUpdate.likeCount }
+        : note))
+    }
+  }
 
   const startQuery = (nextCity: string, nextKeyword: string) => {
     setCity(nextCity)

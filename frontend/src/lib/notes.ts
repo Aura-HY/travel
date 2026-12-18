@@ -51,11 +51,61 @@ export interface NoteDetail {
   likeCount: number
   commentCount: number
   collectedCount: number
+  liked: boolean
+  collected: boolean
   createdAt: string
 }
 
-export async function fetchNoteDetail(id: number): Promise<NoteDetail> {
-  return apiFetch<NoteDetail>(`/notes/${id}`, null)
+export interface LikeState {
+  liked: boolean
+  likeCount: number
+}
+
+export interface FavoriteState {
+  collected: boolean
+  collectedCount: number
+}
+
+export interface NoteComment {
+  id: number
+  authorNickname: string
+  content: string
+  createdAt: string
+  mine: boolean
+}
+
+export interface CommentPage {
+  items: NoteComment[]
+  page: number
+  size: number
+  hasMore: boolean
+  totalCount: number
+}
+
+export async function fetchNoteDetail(id: number, accessToken: string | null, signal?: AbortSignal): Promise<NoteDetail> {
+  return apiFetch<NoteDetail>(`/notes/${id}`, accessToken, { signal })
+}
+
+export async function setNoteLiked(id: number, liked: boolean, accessToken: string): Promise<LikeState> {
+  return apiFetch<LikeState>(`/notes/${id}/like`, accessToken, { method: liked ? 'POST' : 'DELETE' })
+}
+
+export async function setNoteCollected(id: number, collected: boolean, accessToken: string): Promise<FavoriteState> {
+  return collected
+    ? apiFetch<FavoriteState>('/favorites', accessToken, { method: 'POST', body: { noteId: id } })
+    : apiFetch<FavoriteState>(`/favorites/${id}`, accessToken, { method: 'DELETE' })
+}
+
+export async function fetchComments(id: number, page: number, accessToken: string | null, signal?: AbortSignal): Promise<CommentPage> {
+  return apiFetch<CommentPage>(`/notes/${id}/comments?page=${page}&size=20`, accessToken, { signal })
+}
+
+export async function addNoteComment(id: number, content: string, accessToken: string): Promise<NoteComment> {
+  return apiFetch<NoteComment>(`/notes/${id}/comments`, accessToken, { method: 'POST', body: { content } })
+}
+
+export async function deleteNoteComment(id: number, accessToken: string): Promise<void> {
+  return apiFetch<void>(`/comments/${id}`, accessToken, { method: 'DELETE' })
 }
 
 export async function fetchLocations(): Promise<NoteLocation[]> {

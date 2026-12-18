@@ -4,9 +4,12 @@ import { loadEnv } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, '.', '')
+  const isolated = Boolean(process.env.AITRAVEL_E2E_PORT)
+  const env = isolated ? process.env : loadEnv(mode, '.', '')
   return {
     plugins: [react()],
+    envDir: isolated ? false : undefined,
+    cacheDir: isolated ? 'node_modules/.vite-e2e' : undefined,
     server: {
       // 本地开发把业务 API 代理到 Spring Boot（D-004：业务数据全部经后端）。
       proxy: {

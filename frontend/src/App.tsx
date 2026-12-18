@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { AuthProvider } from './features/auth/AuthProvider'
 import { AuthPage } from './features/auth/AuthPage'
@@ -190,86 +190,104 @@ function MePage() {
   )
 }
 
-function GuestShell() {
-  const { authRequested, clearAuthRequest } = useAuth()
-  const [tab, setTab] = useState<Tab>('discover')
-  const [showAuth, setShowAuth] = useState(authRequested)
+function TravelShell() {
+  const { user, authRequested, clearAuthRequest } = useAuth()
+  const userId = user?.id ?? null
+  const [previousUserId, setPreviousUserId] = useState(userId)
+  const [tab, setTab] = useState<Tab>(user ? 'home' : 'discover')
+  const [discoverCity, setDiscoverCity] = useState<string | undefined>(undefined)
+  const [showAuth, setShowAuth] = useState(false)
   const [openNoteId, setOpenNoteId] = useState<number | null>(null)
+  const [likeUpdate, setLikeUpdate] = useState<{ id: number; likeCount: number } | null>(null)
+  const listScroll = useRef(0)
+  const restoreListScroll = useRef(false)
+  const [detailScroll, setDetailScroll] = useState(0)
+
+  if (previousUserId !== userId) {
+    setPreviousUserId(userId)
+    setShowAuth(false)
+    if (openNoteId === null) setTab(user ? 'home' : 'discover')
+  }
+
+  const authVisible = !user && (showAuth || authRequested)
+  useLayoutEffect(() => {
+    if (authVisible) {
+      window.scrollTo(0, 0)
+    } else if (openNoteId === null && restoreListScroll.current) {
+      restoreListScroll.current = false
+      window.scrollTo(0, listScroll.current)
+    }
+  }, [authVisible, openNoteId])
+
+  const openNote = (id: number) => {
+    listScroll.current = window.scrollY
+    setDetailScroll(0)
+    setOpenNoteId(id)
+  }
+
+  const closeNote = () => {
+    restoreListScroll.current = true
+    setOpenNoteId(null)
+  }
+
+  const openAuth = () => {
+    if (openNoteId !== null) setDetailScroll(window.scrollY)
+    setShowAuth(true)
+  }
 
   const closeAuth = () => {
     setShowAuth(false)
     clearAuthRequest()
   }
 
-  if (showAuth) {
-    return (
-      <main className="app-shell">
-        <button type="button" className="text-button guest-back" onClick={closeAuth}>
-          ← 先逛逛
-        </button>
-        <AuthPage />
-      </main>
-    )
-  }
-
-  if (openNoteId !== null) {
-    return <NoteDetailPage noteId={openNoteId} onBack={() => setOpenNoteId(null)} />
-  }
-
-  return (
-    <main className="app-shell">
-      <BrandBar guest onLogin={() => setShowAuth(true)} />
-      <div className="app-content">
-        {tab === 'discover' ? (
-          <DiscoverPage onOpenNote={setOpenNoteId} />
-        ) : null}
-        {tab === 'home' ? (
-          <LoginPrompt message="登录后可以管理你的旅程和旅行记录。" onLogin={() => setShowAuth(true)} />
-        ) : null}
-        {tab === 'ai' ? (
-          <LoginPrompt message="登录后使用 AI 规划，保存属于你的行程。" onLogin={() => setShowAuth(true)} />
-        ) : null}
-        {tab === 'me' ? (
-          <LoginPrompt message="登录后查看收藏、发布和旅行偏好。" onLogin={() => setShowAuth(true)} />
-        ) : null}
-      </div>
-      <TabBar active={tab} onChange={setTab} />
-    </main>
-  )
-}
-
-function UserShell() {
-  const [tab, setTab] = useState<Tab>('home')
-  const [discoverCity, setDiscoverCity] = useState<string | undefined>(undefined)
-  const [openNoteId, setOpenNoteId] = useState<number | null>(null)
-
   const openDiscover = (city?: string) => {
     setDiscoverCity(city)
     setTab('discover')
   }
 
-  if (openNoteId !== null) {
-    return <NoteDetailPage noteId={openNoteId} onBack={() => setOpenNoteId(null)} />
-  }
-
   return (
-    <main className="app-shell">
-      <BrandBar />
-      <div className="app-content">
-        {tab === 'home' ? <HomePage onOpenTab={setTab} onOpenDiscover={openDiscover} /> : null}
-        {tab === 'discover' ? (
-          <DiscoverPage initialCity={discoverCity} onOpenNote={setOpenNoteId} />
-        ) : null}
-        {tab === 'ai' ? <AiPlaceholder /> : null}
-        {tab === 'me' ? <MePage /> : null}
-      </div>
-      <TabBar active={tab} onChange={setTab} />
-    </main>
+    <>
+      <main className="app-shell" hidden={authVisible || openNoteId !== null}>
+        <BrandBar guest={!user} onLogin={openAuth} />
+        <div className="app-content">
+          {tab === 'discover' ? (
+            <DiscoverPage initialCity={discoverCity} onOpenNote={openNote} likeUpdate={likeUpdate} />
+          ) : null}
+          {tab === 'home' ? (user ? <HomePage onOpenTab={setTab} onOpenDiscover={openDiscover} /> : (
+            <LoginPrompt message="登录后可以管理你的旅程和旅行记录。" onLogin={openAuth} />
+          )) : null}
+          {tab === 'ai' ? (user ? <AiPlaceholder /> : (
+            <LoginPrompt message="登录后使用 AI 规划，保存属于你的行程。" onLogin={openAuth} />
+          )) : null}
+          {tab === 'me' ? (user ? <MePage key={user.id} /> : (
+            <LoginPrompt message="登录后查看收藏、发布和旅行偏好。" onLogin={openAuth} />
+          )) : null}
+        </div>
+        <TabBar active={tab} onChange={setTab} />
+      </main>
+      {authVisible ? (
+        <main className="app-shell">
+          <button type="button" className="text-button guest-back" onClick={closeAuth}>
+            ← 先逛逛
+          </button>
+          <AuthPage />
+        </main>
+      ) : openNoteId !== null ? (
+        <NoteDetailPage
+          key={`${openNoteId}:${userId ?? 'guest'}`}
+          noteId={openNoteId}
+          initialScroll={detailScroll}
+          onBack={closeNote}
+          onLogin={openAuth}
+          onLikeCountChange={(likeCount) => setLikeUpdate({ id: openNoteId, likeCount })}
+        />
+      ) : null}
+    </>
   )
 }
 
 function Shell() {
-  const { user, loading } = useAuth()
+  const { loading } = useAuth()
 
   if (loading) {
     return (
@@ -279,7 +297,7 @@ function Shell() {
     )
   }
 
-  return user ? <UserShell /> : <GuestShell />
+  return <TravelShell />
 }
 
 function App() {

@@ -74,6 +74,10 @@ body {
   overflow: hidden;
 }
 
+.app-shell[hidden] {
+  display: none;
+}
+
 .app-shell::before,
 .app-shell::after {
   content: '';
@@ -1146,6 +1150,7 @@ body {
 
 .detail-page {
   padding-top: 0;
+  padding-bottom: calc(44px + env(safe-area-inset-bottom));
 }
 
 .detail-topbar {
@@ -1206,6 +1211,48 @@ body {
   height: 100%;
   object-fit: cover;
   display: block;
+}
+
+.detail-image-button {
+  padding: 0;
+  border: 0;
+  cursor: zoom-in;
+}
+
+.detail-image-preview {
+  position: fixed;
+  inset: 0;
+  width: min(96vw, 900px);
+  max-width: none;
+  max-height: 90dvh;
+  padding: 42px 10px 12px;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--color-ink);
+}
+
+.detail-image-preview::backdrop {
+  background: rgba(31, 42, 48, 0.85);
+}
+
+.detail-image-preview img {
+  display: block;
+  width: 100%;
+  max-height: 78dvh;
+  object-fit: contain;
+}
+
+.preview-close {
+  position: absolute;
+  top: 0;
+  right: 8px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: var(--color-surface);
+  font-size: 1.6rem;
+  cursor: pointer;
 }
 
 .detail-image--fallback {
@@ -1304,38 +1351,259 @@ body {
 }
 
 .detail-actions {
-  position: sticky;
-  bottom: 10px;
-  z-index: 9;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
   margin-top: 24px;
   padding: 8px;
   border: 1px solid var(--color-line);
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(12px);
+  border-radius: 22px 24px 18px 23px;
+  background: var(--color-surface);
 }
 
 .detail-actions button {
-  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 5px;
   border: none;
   border-radius: 14px;
   background: var(--color-bg);
   color: var(--color-ink);
   font: inherit;
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 700;
   cursor: pointer;
 }
 
-.detail-actions button:first-child {
-  background: var(--color-blush);
+.detail-actions button svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
 }
 
-.detail-actions button:last-child {
+.detail-actions button[aria-pressed='true'] {
+  background: var(--color-grass-soft);
+}
+
+.detail-actions button[aria-pressed='true'] svg {
+  fill: var(--color-grass);
+}
+
+.detail-actions button:nth-child(2) {
   background: var(--color-sky-soft);
+}
+
+.detail-actions button:disabled,
+.note-comments button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.note-comments {
+  margin-top: 24px;
+  padding: 18px 0 0;
+  border-top: 1px solid var(--color-line);
+  scroll-margin-top: 62px;
+}
+
+.note-comments-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.note-comments-heading h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.note-comments-heading h2 span,
+.note-comments-order {
+  color: var(--color-muted);
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+
+.comment-composer {
+  padding: 13px;
+  border: 1px solid var(--color-line);
+  border-radius: 20px 22px 18px 24px;
+  background: var(--color-surface);
+}
+
+.comment-label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.comment-composer textarea {
+  display: block;
+  width: 100%;
+  min-height: 85px;
+  resize: vertical;
+  padding: 10px 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.comment-composer textarea:focus {
+  outline: 2px solid var(--color-sky);
+}
+
+.comment-composer-footer {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 9px;
+  font-size: 0.72rem;
+  color: var(--color-muted);
+}
+
+.comment-send,
+.comment-login,
+.comment-more {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.comment-send {
+  background: var(--color-ink);
+  color: var(--color-surface);
+  border-color: var(--color-ink);
+}
+
+.comment-login {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  background: var(--color-sky-soft);
+}
+
+.comment-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+
+.comment-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 15px 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.comment-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  height: 36px;
+  border-radius: 48% 52% 54% 46%;
+  background: var(--color-grass-soft);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.comment-item:nth-child(even) .comment-avatar {
+  background: var(--color-sky-soft);
+}
+
+.comment-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.comment-meta {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.comment-meta strong {
+  overflow-wrap: anywhere;
+  font-size: 0.83rem;
+}
+
+.comment-meta time {
+  color: var(--color-muted);
+  font-size: 0.68rem;
+}
+
+.comment-main p {
+  margin: 6px 0 0;
+  font-size: 0.9rem;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.comment-delete {
+  min-height: 44px;
+  padding: 0 8px;
+  border: none;
+  background: none;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.comment-empty,
+.comment-retry {
+  margin: 12px 0;
+  color: var(--color-muted);
+  font-size: 0.82rem;
+}
+
+.comment-empty {
+  padding: 20px 12px;
+  text-align: center;
+  border: 1px dashed var(--color-line);
+  border-radius: var(--radius-card);
+}
+
+.comment-retry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.comment-retry button {
+  min-height: 44px;
+}
+
+.comment-more {
+  width: 100%;
+  margin-top: 14px;
+}
+
+.interaction-error {
+  color: #a43c31;
+  font-size: 0.8rem;
 }
 
 
