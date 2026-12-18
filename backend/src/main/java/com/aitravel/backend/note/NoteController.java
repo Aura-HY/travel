@@ -2,6 +2,7 @@ package com.aitravel.backend.note;
 
 import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -26,6 +27,11 @@ public class NoteController {
 			@RequestParam(defaultValue = "1") int page,
 			@RequestParam(defaultValue = "12") int size) {
 		return noteQueryService.findPublished(city, keyword, page, size);
+	}
+
+	@GetMapping("/{id}")
+	public NoteDetail detail(@PathVariable long id) {
+		return noteQueryService.getPublishedDetail(id);
 	}
 
 	@GetMapping("/locations")

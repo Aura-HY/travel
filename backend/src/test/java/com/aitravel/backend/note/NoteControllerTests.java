@@ -71,4 +71,23 @@ class NoteControllerTests {
 			.andExpect(jsonPath("$[0].location").value("杭州"))
 			.andExpect(jsonPath("$[0].count").value(3));
 	}
+
+	@Test
+	void returnsNoteDetailWithImagesAndAuthor() throws Exception {
+		mockMvc.perform(get("/api/notes/1"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.id").value(1))
+			.andExpect(jsonPath("$.title").value(org.hamcrest.Matchers.containsString("西湖")))
+			.andExpect(jsonPath("$.body").isNotEmpty())
+			.andExpect(jsonPath("$.images").isArray())
+			.andExpect(jsonPath("$.images.length()").value(1))
+			.andExpect(jsonPath("$.authorNickname").isNotEmpty());
+	}
+
+	@Test
+	void returnsNotFoundForMissingOrWithdrawnNote() throws Exception {
+		mockMvc.perform(get("/api/notes/999999"))
+			.andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.code").value("NOTE_NOT_FOUND"));
+	}
 }

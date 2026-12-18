@@ -1,6 +1,8 @@
 package com.aitravel.backend.common;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import com.aitravel.backend.note.NoteNotFoundException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -20,5 +22,11 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler(IllegalArgumentException.class)
 	ResponseEntity<ApiError> handleIllegalArgument(IllegalArgumentException exception) {
 		return ResponseEntity.badRequest().body(ApiError.of("BAD_REQUEST", exception.getMessage()));
+	}
+
+	@ExceptionHandler(NoteNotFoundException.class)
+	ResponseEntity<ApiError> handleNoteNotFound(NoteNotFoundException exception) {
+		return ResponseEntity.status(HttpStatus.NOT_FOUND)
+			.body(ApiError.of("NOTE_NOT_FOUND", exception.getMessage()));
 	}
 }

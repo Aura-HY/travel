@@ -108,6 +108,54 @@ public class NoteQueryService {
 				""", (rs, rowNum) -> new NoteLocation(rs.getString("location"), rs.getLong("note_count")), MAX_LOCATIONS);
 	}
 
+	@Transactional(readOnly = true)
+	public NoteDetail getPublishedDetail(long id) {
+		List<NoteDetail> notes = jdbcTemplate.query("""
+				select n.id,
+				       coalesce(nullif(u.nickname, ''), nullif(n.author_name, ''), '旅行者') as author_nickname,
+				       u.avatar_url,
+				       n.location,
+				       n.title,
+				       n.content,
+				       n.tags,
+				       n.liked_count,
+				       n.comment_count,
+				       n.collected_count,
+				       coalesce(n.published_at, n.created_at) as created_at
+				from public.travel_note n
+				left join public.users u on u.id = n.user_id
+				where n.id = ? and n.status = 'published'
+				""", (rs, rowNum) -> {
+			Array tagArray = rs.getArray("tags");
+			List<String> tags = tagArray == null ? List.of() : Arrays.asList((String[]) tagArray.getArray());
+			java.sql.Timestamp createdAt = rs.getTimestamp("created_at");
+			return new NoteDetail(
+					rs.getLong("id"),
+					rs.getString("author_nickname"),
+					rs.getString("avatar_url"),
+					rs.getString("location"),
+					rs.getString("title"),
+					rs.getString("content"),
+					List.of(),
+					tags,
+					rs.getInt("liked_count"),
+					rs.getInt("comment_count"),
+					rs.getInt("collected_count"),
+					createdAt == null ? Instant.now() : createdAt.toInstant());
+		}, id);
+
+		if (notes.isEmpty()) {
+			throw new NoteNotFoundException("笔记不存在或已撤回");
+		}
+		NoteDetail detail = notes.get(0);
+		List<String> images = jdbcTemplate.query(
+				"select image_url from public.travel_note_image where note_id = ? order by sort_order, id",
+				(rs, rowNum) -> rs.getString("image_url"), id);
+		return new NoteDetail(detail.id(), detail.authorNickname(), detail.authorAvatarUrl(), detail.city(),
+				detail.title(), detail.body(), images, detail.tags(), detail.likeCount(),
+				detail.commentCount(), detail.collectedCount(), detail.createdAt());
+	}
+
 	private NoteSummary mapRow(ResultSet rs, int rowNum) throws SQLException {
 		Long id = rs.getLong("id");
 		Array tagArray = rs.getArray("tags");
