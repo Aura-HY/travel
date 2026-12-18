@@ -4,6 +4,25 @@ import { fetchLocations, fetchNotes } from '../../lib/notes'
 import type { NoteLocation, NoteSummary } from '../../lib/notes'
 
 const ALL_CITIES = '全部城市'
+const IMAGE_PROXY = (import.meta.env.VITE_IMAGE_PROXY as string | undefined)?.trim() || 'https://wsrv.nl/?url='
+
+function resolveCoverUrl(raw: string | null): string | null {
+  if (!raw) return null
+  // 现有两条历史数据是相对路径，云端没有对应的 uploads 文件，直接走兜底。
+  if (raw.startsWith('/')) return null
+  try {
+    const parsed = new URL(raw)
+    const isHttp = parsed.protocol === 'http:' || parsed.protocol === 'https:'
+    if (!isHttp) return null
+    if (IMAGE_PROXY && parsed.hostname === 'huggingface.co') {
+      const suffix = IMAGE_PROXY.includes('wsrv.nl') ? '&w=640&output=webp' : ''
+      return `${IMAGE_PROXY}${encodeURIComponent(raw)}${suffix}`
+    }
+    return raw
+  } catch {
+    return null
+  }
+}
 
 function formatDate(value: string): string {
   const date = new Date(value)
@@ -12,11 +31,19 @@ function formatDate(value: string): string {
 }
 
 function NoteCover({ note }: { note: NoteSummary }) {
+  const source = resolveCoverUrl(note.coverImageUrl)
   const [failed, setFailed] = useState(false)
-  if (note.coverImageUrl && !failed) {
+
+  useEffect(() => {
+    if (!source) return
+    const timer = window.setTimeout(() => setFailed(true), 8000)
+    return () => window.clearTimeout(timer)
+  }, [source])
+
+  if (source && !failed) {
     return (
       <div className="note-cover">
-        <img src={note.coverImageUrl} alt="" loading="lazy" onError={() => setFailed(true)} />
+        <img src={source} alt="" loading="lazy" onError={() => setFailed(true)} />
       </div>
     )
   }

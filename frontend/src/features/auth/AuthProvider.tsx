@@ -151,7 +151,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return next
       },
     }
-  }, [accessToken, flashMessage, loading, profile, profileError, refreshProfile, session])
+  }, [accessToken, authRequested, flashMessage, loading, profile, profileError, refreshProfile, session])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

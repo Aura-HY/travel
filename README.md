@@ -65,6 +65,8 @@ $env:DB_PASSWORD='<db-password>'
 
 参考上级 `产品风格设计/风格设计.png`：年轻、简洁、略不规则的圆角卡片、小图标色块点缀；主色天空蓝 `#BFE2F4` / 草地绿 `#A9CA62`，墨色 `#1F2A30`。前端 tokens 位于 `frontend/src/index.css`，规范见上级 `.opencode/skills/frontend-design/SKILL.md`。
 
+现有笔记封面来自 HuggingFace 外链；在当前网络下默认通过 `VITE_IMAGE_PROXY`（默认 `https://wsrv.nl/?url=`）代理加载，失败或相对路径使用渐变城市占位。若部署环境可直连 HuggingFace，可将 `VITE_IMAGE_PROXY` 设为空字符串关闭代理。
+
 ## 约定
 
 - 规则与工作流：见上级 `AGENTS.md`、`AI_WORKFLOW.md`、`docs/`；在上级目录运行 `node scripts/loop.mjs --item <ID>` 迭代。
