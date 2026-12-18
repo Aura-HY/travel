@@ -1,11 +1,14 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
+import { TravelScene } from '../../components/TravelScene'
 import { useAuth } from '../auth/useAuth'
+import { DestinationCarousel } from './DestinationCarousel'
 
 type HomeTab = 'home' | 'discover' | 'ai' | 'me'
 
 interface HomePageProps {
   onOpenTab: (tab: HomeTab) => void
+  onOpenDiscover: (city?: string) => void
 }
 
 const quickActions = [
@@ -46,7 +49,7 @@ function QuickIcon({ name }: { name: string }) {
   return <svg viewBox="0 0 24 24" aria-hidden="true">{paths[name]}</svg>
 }
 
-export function HomePage({ onOpenTab }: HomePageProps) {
+export function HomePage({ onOpenTab, onOpenDiscover }: HomePageProps) {
   const { profile, user } = useAuth()
   const [notice, setNotice] = useState<string | null>(null)
   const nickname = profile?.nickname ?? user?.email?.split('@')[0] ?? '旅行者'
@@ -65,7 +68,8 @@ export function HomePage({ onOpenTab }: HomePageProps) {
       </div>
 
       <button type="button" className="home-primary" onClick={openNewTrip}>
-        <span>
+        <TravelScene className="home-primary-scene" />
+        <span className="home-primary-copy">
           <span className="home-primary-kicker">START A LITTLE JOURNEY</span>
           <strong>新建旅程</strong>
           <small>写下目的地，慢慢规划</small>
@@ -93,6 +97,8 @@ export function HomePage({ onOpenTab }: HomePageProps) {
           </li>
         ))}
       </ul>
+
+      <DestinationCarousel onSelect={(city) => onOpenDiscover(city)} />
 
       <div className="section-heading home-section-heading">
         <div>

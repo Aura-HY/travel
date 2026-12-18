@@ -232,13 +232,19 @@ function GuestShell() {
 
 function UserShell() {
   const [tab, setTab] = useState<Tab>('home')
+  const [discoverCity, setDiscoverCity] = useState<string | undefined>(undefined)
+
+  const openDiscover = (city?: string) => {
+    setDiscoverCity(city)
+    setTab('discover')
+  }
 
   return (
     <main className="app-shell">
       <BrandBar />
       <div className="app-content">
-        {tab === 'home' ? <HomePage onOpenTab={setTab} /> : null}
-        {tab === 'discover' ? <DiscoverPage /> : null}
+        {tab === 'home' ? <HomePage onOpenTab={setTab} onOpenDiscover={openDiscover} /> : null}
+        {tab === 'discover' ? <DiscoverPage initialCity={discoverCity} /> : null}
         {tab === 'ai' ? <AiPlaceholder /> : null}
         {tab === 'me' ? <MePage /> : null}
       </div>
