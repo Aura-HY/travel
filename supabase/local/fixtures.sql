@@ -25,3 +25,10 @@ insert into public.travel_note_image (note_id, image_url, sort_order)
 select id, 'https://example.com/fixtures/' || source_note_id || '.jpg', 0
 from public.travel_note
 where source_note_id like 'fixture-%';
+
+insert into public.note_comments (note_id, user_id, content, created_at)
+values
+  (1, 2, '春天走这条路线也很舒服！', now() - interval '10 hours'),
+  (1, 3, '记下啦，下次也想看西湖的日出。', now() - interval '5 hours');
+
+update public.travel_note set comment_count = 2 where id = 1;

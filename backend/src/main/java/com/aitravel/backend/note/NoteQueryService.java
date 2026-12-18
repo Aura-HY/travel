@@ -109,7 +109,7 @@ public class NoteQueryService {
 	}
 
 	@Transactional(readOnly = true)
-	public NoteDetail getPublishedDetail(long id) {
+	public NoteDetail getPublishedDetail(long id, Long currentUserId) {
 		List<NoteDetail> notes = jdbcTemplate.query("""
 				select n.id,
 				       coalesce(nullif(u.nickname, ''), nullif(n.author_name, ''), '旅行者') as author_nickname,
@@ -121,6 +121,8 @@ public class NoteQueryService {
 				       n.liked_count,
 				       n.comment_count,
 				       n.collected_count,
+				       exists(select 1 from public.note_likes l where l.note_id = n.id and l.user_id = ?) as liked,
+				       exists(select 1 from public.note_favorites f where f.note_id = n.id and f.user_id = ?) as collected,
 				       coalesce(n.published_at, n.created_at) as created_at
 				from public.travel_note n
 				left join public.users u on u.id = n.user_id
@@ -141,11 +143,13 @@ public class NoteQueryService {
 					rs.getInt("liked_count"),
 					rs.getInt("comment_count"),
 					rs.getInt("collected_count"),
+					rs.getBoolean("liked"),
+					rs.getBoolean("collected"),
 					createdAt == null ? Instant.now() : createdAt.toInstant());
-		}, id);
+		}, currentUserId, currentUserId, id);
 
 		if (notes.isEmpty()) {
-			throw new NoteNotFoundException("笔记不存在或已撤回");
+			throw new NoteNotFoundException("该笔记已不可用");
 		}
 		NoteDetail detail = notes.get(0);
 		List<String> images = jdbcTemplate.query(
@@ -153,7 +157,7 @@ public class NoteQueryService {
 				(rs, rowNum) -> rs.getString("image_url"), id);
 		return new NoteDetail(detail.id(), detail.authorNickname(), detail.authorAvatarUrl(), detail.city(),
 				detail.title(), detail.body(), images, detail.tags(), detail.likeCount(),
-				detail.commentCount(), detail.collectedCount(), detail.createdAt());
+				detail.commentCount(), detail.collectedCount(), detail.liked(), detail.collected(), detail.createdAt());
 	}
 
 	private NoteSummary mapRow(ResultSet rs, int rowNum) throws SQLException {

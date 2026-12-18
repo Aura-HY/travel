@@ -5,7 +5,6 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,27 +31,17 @@ public class ProfileService {
 			return existing.get();
 		}
 
-		if (email != null && !email.isBlank()) {
-			Optional<MeResponse> byEmail = findByEmail(email);
-			if (byEmail.isPresent()) {
-				jdbcTemplate.update("update public.users set auth_uid = ?, updated_at = now() where id = ?",
-						authUid, byEmail.get().id());
-				return findByAuthUid(authUid).orElseGet(() -> byEmail.get());
-			}
-		}
-
 		String username = "auth_" + authUid.toString().replace("-", "");
 		String nickname = fallbackNickname(email);
-		try {
-			jdbcTemplate.update("""
-					insert into public.users
-					  (username, nickname, email, role, status, source, auth_uid, password_hash)
-					values (?, ?, ?, 'user', 'active', 'auth', ?, null)
-					""", username, nickname, blankToNull(email), authUid);
-		}
-		catch (DuplicateKeyException ignored) {
-			// 并发首次请求：另一请求已创建，下面重新读取即可。
-		}
+		// 仅按 auth_uid 关联。旧虚拟作者占用邮箱时，新用户的业务邮箱留空。
+		// ON CONFLICT 避免并发首次创建时导致整个事务失效。
+		jdbcTemplate.update("""
+				insert into public.users
+				  (username, nickname, email, role, status, source, auth_uid, password_hash)
+				select ?, ?, case when exists(select 1 from public.users where email = ?) then null else ? end,
+				       'user', 'active', 'auth', ?, null
+				on conflict do nothing
+				""", username, nickname, blankToNull(email), blankToNull(email), authUid);
 		return findByAuthUid(authUid).orElseThrow(() -> new IllegalStateException("创建用户资料失败"));
 	}
 
@@ -66,16 +55,17 @@ public class ProfileService {
 		return findByAuthUid(authUid).orElseThrow(() -> new IllegalStateException("更新用户资料失败"));
 	}
 
+	public Optional<Long> findIdByAuthUid(UUID authUid) {
+		return jdbcTemplate.query(
+				"select id from public.users where auth_uid = ?",
+				(rs, rowNum) -> rs.getLong("id"),
+				authUid).stream().findFirst();
+	}
+
 	private Optional<MeResponse> findByAuthUid(UUID authUid) {
 		return jdbcTemplate.query(
 				"select id, auth_uid, email, nickname, created_at from public.users where auth_uid = ?",
 				this::map, authUid).stream().findFirst();
-	}
-
-	private Optional<MeResponse> findByEmail(String email) {
-		return jdbcTemplate.query(
-				"select id, auth_uid, email, nickname, created_at from public.users where email = ? and auth_uid is null",
-				this::map, email).stream().findFirst();
 	}
 
 	private MeResponse map(ResultSet rs, int rowNum) throws SQLException {

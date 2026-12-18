@@ -15,5 +15,7 @@ public record NoteDetail(
 		int likeCount,
 		int commentCount,
 		int collectedCount,
+		boolean liked,
+		boolean collected,
 		Instant createdAt) {
 }

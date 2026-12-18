@@ -27,6 +27,7 @@ function runSqlFile(label, file) {
 }
 
 runSqlFile("schema baseline", "supabase/local/schema.sql");
+runSqlFile("note interactions", "supabase/snippets/20261218_note_interactions.sql");
 runSqlFile("fixtures", "supabase/local/fixtures.sql");
 
 const check = spawnSync(
