@@ -10,7 +10,7 @@ AI 旅行规划应用：规划 → 出行 → 记账/清单/随记 → 回顾。
 - 缓存/会话/限流：Redis
 - 认证：Supabase Auth（邮箱+密码，邮箱验证 + 找回密码）；Spring Boot 通过 JWKS 校验 Supabase JWT
 - 数据访问（D-004）：客户端仅直连 Supabase Auth；业务数据与文件全部经 Spring Boot API，不直连 Supabase Data API/Storage
-- 本地/部署：Docker / docker compose（本机待安装，BASE-2 补齐）
+- 本地/部署：Docker Desktop 4.37.1（Docker 27.4.0 / Compose v2.31.0，WSL 2 后端，已配置镜像加速源 `docker.m.daocloud.io` / `docker.1ms.run` / `dockerproxy.net`）
 
 ## 目录
 
