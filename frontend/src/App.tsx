@@ -1,3 +1,9 @@
+import { useState } from 'react'
+import type { FormEvent } from 'react'
+import { AuthProvider } from './features/auth/AuthProvider'
+import { AuthPage } from './features/auth/AuthPage'
+import { useAuth } from './features/auth/useAuth'
+
 type QuickIconName = 'map' | 'wallet' | 'note'
 
 type QuickAction = {
@@ -41,24 +47,74 @@ function QuickIcon({ name }: { name: QuickIconName }) {
   )
 }
 
-function App() {
+function HomeShell() {
+  const { user, profile, profileError, signOut, saveNickname } = useAuth()
+  const [nickname, setNickname] = useState('')
+  const [syncedNickname, setSyncedNickname] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [saveMessage, setSaveMessage] = useState<string | null>(null)
+
+  // 官方推荐的“渲染期间根据 props/state 同步”模式，避免在 effect 里直接 setState。
+  const profileNickname = profile?.nickname ?? ''
+  if (profileNickname !== syncedNickname) {
+    setSyncedNickname(profileNickname)
+    setNickname(profileNickname)
+  }
+
+  const handleSaveNickname = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setSaving(true)
+    setSaveMessage(null)
+    try {
+      await saveNickname(nickname)
+      setSaveMessage('昵称已更新')
+    } catch (error) {
+      setSaveMessage(error instanceof Error ? error.message : '保存昵称失败')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   return (
-    <main className="app-shell">
+    <>
       <header className="topbar">
         <div className="brand">
           <span className="brand-mark" aria-hidden="true" />
           <span>AITravel</span>
         </div>
-        <span className="chip">工程基线</span>
+        <button type="button" className="chip chip-button" onClick={() => void signOut()}>
+          退出登录
+        </button>
       </header>
 
       <section className="hero-card" aria-labelledby="hero-title">
         <span className="hero-blob" aria-hidden="true" />
         <p className="eyebrow">慢慢游 · 轻量旅行</p>
-        <h1 id="hero-title">AITravel</h1>
-        <p className="tagline">把每一次出发，安排得松弛一点。</p>
+        <h1 id="hero-title">{profile?.nickname ?? '旅行者'}，今天也适合出门走走</h1>
+        <p className="tagline">{profileError ?? '把每一次出发，安排得松弛一点。'}</p>
+        {user?.email ? <p className="account-email">{user.email}</p> : null}
         <span className="hero-sticker">轻装出发</span>
       </section>
+
+      <form className="nickname-form" onSubmit={handleSaveNickname}>
+        <label className="field">
+          <span className="field-label">昵称</span>
+          <input
+            type="text"
+            value={nickname}
+            onChange={(event) => setNickname(event.target.value)}
+            maxLength={24}
+          />
+        </label>
+        <button type="submit" className="primary-button" disabled={saving}>
+          {saving ? '保存中…' : '保存昵称'}
+        </button>
+        {saveMessage ? (
+          <p className="auth-notice" role="status">
+            {saveMessage}
+          </p>
+        ) : null}
+      </form>
 
       <ul className="quick-grid" aria-label="快捷入口预览">
         {quickActions.map((action) => (
@@ -73,7 +129,29 @@ function App() {
       </ul>
 
       <p className="status">工程基线已就绪</p>
-    </main>
+    </>
+  )
+}
+
+function Shell() {
+  const { user, loading } = useAuth()
+
+  if (loading) {
+    return (
+      <main className="app-shell">
+        <p className="status">正在加载…</p>
+      </main>
+    )
+  }
+
+  return <main className="app-shell">{user ? <HomeShell /> : <AuthPage />}</main>
+}
+
+function App() {
+  return (
+    <AuthProvider>
+      <Shell />
+    </AuthProvider>
   )
 }
 

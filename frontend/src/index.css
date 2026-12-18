@@ -288,6 +288,125 @@ body {
   background: var(--color-grass);
 }
 
+/* ---- 认证与表单 ---- */
+.auth-card {
+  margin-top: 22px;
+  padding: 26px 22px 22px;
+  border: 1px solid var(--color-line);
+  border-radius: 30px 30px 24px 32px / 28px 26px 32px 26px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-soft);
+}
+
+.auth-card h1 {
+  margin: 10px 0 8px;
+  font-size: clamp(1.7rem, 8vw, 2.2rem);
+  letter-spacing: -0.02em;
+}
+
+.auth-form,
+.nickname-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label {
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.field input {
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 14px 16px 14px 18px;
+  background: #fbfcfa;
+  color: var(--color-ink);
+  font: inherit;
+}
+
+.field input:focus-visible {
+  outline: 2px solid var(--color-sky);
+  outline-offset: 1px;
+  border-color: var(--color-sky);
+}
+
+.primary-button {
+  min-height: 46px;
+  padding: 0 18px;
+  border: none;
+  border-radius: 999px;
+  background: var(--color-ink);
+  color: #ffffff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.primary-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.switch-mode {
+  margin-top: 14px;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #2d6074;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.auth-error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fdecea;
+  color: #a33a2a;
+  font-size: 0.8rem;
+}
+
+.auth-notice {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--color-grass-soft);
+  color: #3f5620;
+  font-size: 0.8rem;
+}
+
+.chip-button {
+  cursor: pointer;
+  font: inherit;
+}
+
+.nickname-form {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--color-line);
+  border-radius: 20px 22px 20px 24px;
+  background: rgba(255, 255, 255, 0.8);
+}
+
+.account-email {
+  position: relative;
+  margin: 10px 0 0;
+  color: var(--color-muted);
+  font-size: 0.8rem;
+}
+
 @media (min-width: 480px) {
   .app-shell {
     padding-top: 36px;
