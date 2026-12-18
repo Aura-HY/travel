@@ -9,7 +9,8 @@
     "db:status": "supabase status",
     "db:reset": "supabase db reset",
     "infra:up": "docker compose up -d --wait",
-    "infra:down": "docker compose down"
+    "infra:down": "docker compose down",
+    "db:local:setup": "node scripts/db-local-setup.mjs"
   },
   "devDependencies": {
     "supabase": "^3.7.0"
