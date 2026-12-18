@@ -8,7 +8,7 @@
   --color-muted: #5d6e73;
   --color-line: #e3eae2;
   --color-surface: #ffffff;
-  --color-bg: #f5f8f2;
+  --color-bg: #ffffff;
   --radius-card: 24px;
   --shadow-soft: 0 14px 34px rgba(31, 56, 66, 0.08);
 
@@ -27,10 +27,7 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-  background:
-    radial-gradient(circle at 12% 8%, rgba(191, 226, 244, 0.55), transparent 34%),
-    radial-gradient(circle at 92% 96%, rgba(169, 202, 98, 0.4), transparent 32%),
-    var(--color-bg);
+  background: var(--color-bg);
 }
 
 .app-shell {
@@ -49,6 +46,7 @@ body {
   z-index: 0;
   border-radius: 46% 54% 58% 42% / 48% 42% 58% 52%;
   pointer-events: none;
+  display: none;
 }
 
 .app-shell::before {
@@ -100,7 +98,7 @@ body {
   padding: 6px 12px;
   border: 1px solid var(--color-line);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.78);
+  background: var(--color-surface);
   color: var(--color-muted);
   font-size: 0.75rem;
   font-weight: 600;
@@ -275,7 +273,7 @@ body {
   padding: 9px 15px;
   border: 1px solid var(--color-line);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.86);
+  background: var(--color-surface);
   color: #44565b;
   font-size: 0.75rem;
 }
@@ -343,10 +341,10 @@ body {
 .primary-button {
   min-height: 46px;
   padding: 0 18px;
-  border: none;
+  border: 1px solid var(--color-line);
   border-radius: 999px;
-  background: var(--color-ink);
-  color: #ffffff;
+  background: var(--color-surface);
+  color: var(--color-ink);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
@@ -397,7 +395,7 @@ body {
   padding: 16px;
   border: 1px solid var(--color-line);
   border-radius: 20px 22px 20px 24px;
-  background: rgba(255, 255, 255, 0.8);
+  background: var(--color-surface);
 }
 
 .account-email {
@@ -436,7 +434,7 @@ body {
   gap: 4px;
   padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--color-line);
-  background: rgba(247, 250, 245, 0.92);
+  background: var(--color-surface);
   backdrop-filter: blur(14px);
 }
 
@@ -539,7 +537,7 @@ body {
   padding: 0 14px;
   border: 1px solid var(--color-line);
   border-radius: 15px;
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--color-surface);
   color: var(--color-ink);
   font: inherit;
   font-size: 0.82rem;
@@ -553,10 +551,10 @@ body {
 .search-button {
   min-width: 62px;
   min-height: 44px;
-  border: none;
+  border: 1px solid var(--color-line);
   border-radius: 15px;
-  background: var(--color-ink);
-  color: #fff;
+  background: var(--color-surface);
+  color: var(--color-ink);
   font: inherit;
   font-size: 0.78rem;
   font-weight: 700;
@@ -720,7 +718,7 @@ body {
   padding: 0 16px;
   border: 1px solid var(--color-line);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.8);
+  background: var(--color-surface);
   color: var(--color-ink);
   font-size: 0.8rem;
   font-weight: 700;
@@ -743,7 +741,7 @@ body {
   padding: 24px 18px;
   border: 1px solid var(--color-line);
   border-radius: 24px 26px 22px 28px;
-  background: rgba(255, 255, 255, 0.78);
+  background: var(--color-surface);
   text-align: center;
 }
 
@@ -790,8 +788,9 @@ body {
   padding: 20px 22px;
   border: none;
   border-radius: 30px 30px 24px 32px / 28px 26px 32px 26px;
-  background: var(--color-ink);
-  color: #fff;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line);
   text-align: left;
   box-shadow: var(--shadow-soft);
   cursor: pointer;
@@ -814,7 +813,7 @@ body {
 .home-primary small {
   display: block;
   margin-top: 7px;
-  color: #b9c6c9;
+  color: var(--color-muted);
   font-size: 0.75rem;
 }
 
@@ -868,7 +867,7 @@ body {
   padding: 14px;
   border: 1px solid var(--color-line);
   border-radius: 20px 22px 20px 24px;
-  background: rgba(255, 255, 255, 0.8);
+  background: var(--color-surface);
 }
 
 .home-reminder strong {
@@ -893,7 +892,7 @@ body {
   padding: 4px 14px;
   border: 1px solid var(--color-line);
   border-radius: 20px 22px 20px 24px;
-  background: rgba(255, 255, 255, 0.8);
+  background: var(--color-surface);
 }
 
 .menu-row {
