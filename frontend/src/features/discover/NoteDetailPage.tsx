@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Avatar, Button, Tag } from 'animal-island-ui'
 import { resolveImageUrl } from '../../lib/images'
 import { fetchNoteDetail } from '../../lib/notes'
 import type { NoteDetail } from '../../lib/notes'
@@ -61,9 +62,9 @@ export function NoteDetailPage({ noteId, onBack }: { noteId: number; onBack: () 
   return (
     <main className="app-shell detail-page">
       <header className="detail-topbar">
-        <button type="button" className="text-button" onClick={onBack}>
+        <Button type="text" size="small" onClick={onBack}>
           ← 返回
-        </button>
+        </Button>
         <span>笔记详情</span>
         <span className="detail-topbar-spacer" aria-hidden="true" />
       </header>
@@ -78,9 +79,9 @@ export function NoteDetailPage({ noteId, onBack }: { noteId: number; onBack: () 
           <span className="empty-orb" aria-hidden="true" />
           <h2>笔记不可用</h2>
           <p>{error ?? '这篇笔记可能已撤回或不存在。'}</p>
-          <button type="button" className="primary-button" onClick={onBack}>
+          <Button type="primary" onClick={onBack}>
             返回发现
-          </button>
+          </Button>
         </div>
       ) : (
         <article className="detail-content">
@@ -104,11 +105,14 @@ export function NoteDetailPage({ noteId, onBack }: { noteId: number; onBack: () 
           <h1 className="detail-title">{note.title}</h1>
 
           <div className="detail-author">
-            {note.authorAvatarUrl && resolveImageUrl(note.authorAvatarUrl) ? (
-              <img src={resolveImageUrl(note.authorAvatarUrl) ?? ''} alt="" />
-            ) : (
-              <span className="detail-avatar-fallback">{note.authorNickname.slice(0, 1)}</span>
-            )}
+            <Avatar
+              size={40}
+              shape="circle"
+              src={note.authorAvatarUrl ? resolveImageUrl(note.authorAvatarUrl) ?? undefined : undefined}
+              alt={note.authorNickname}
+            >
+              {note.authorNickname.slice(0, 1)}
+            </Avatar>
             <span>
               <strong>{note.authorNickname}</strong>
               <small>旅行笔记作者</small>
@@ -117,22 +121,24 @@ export function NoteDetailPage({ noteId, onBack }: { noteId: number; onBack: () 
 
           <div className="detail-tags">
             {note.tags.map((tag) => (
-              <span key={tag}>{tag}</span>
+              <Tag key={tag} size="small" variant="soft" color="app-blue">
+                {tag}
+              </Tag>
             ))}
           </div>
 
           <div className="detail-body">{note.body}</div>
 
           <div className="detail-actions">
-            <button type="button" onClick={() => setToast('点赞功能将在下一步接入')}>
+            <Button type="primary" block onClick={() => setToast('点赞功能将在下一步接入')}>
               ♥ {note.likeCount}
-            </button>
-            <button type="button" onClick={() => setToast('评论功能将在下一步接入')}>
+            </Button>
+            <Button type="default" block onClick={() => setToast('评论功能将在下一步接入')}>
               评论 {note.commentCount}
-            </button>
-            <button type="button" onClick={() => setToast('收藏功能将在收藏 story 接入')}>
+            </Button>
+            <Button type="default" block onClick={() => setToast('收藏功能将在收藏 story 接入')}>
               收藏 {note.collectedCount}
-            </button>
+            </Button>
           </div>
           {toast ? (
             <p className="auth-notice" role="status">

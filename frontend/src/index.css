@@ -1,6 +1,5 @@
 :root {
-  --color-sky: #bfe2f4;
-  --color-sky-soft: #e3f2fa;
+  --color-sky: #bfe2f4;  --color-sky-soft: #e3f2fa;
   --color-grass: #a9ca62;
   --color-grass-soft: #e7efcd;
   --color-cream: #f7e7c2;
@@ -14,6 +13,39 @@
   --color-bg: #ffffff;
   --radius-card: 24px;
   --shadow-soft: 0 14px 34px rgba(31, 56, 66, 0.08);
+
+  /* Animal-Island-UI：白色底 + 草地绿主色，保持与 AITravel 视觉一致 */
+  --animal-primary-color: #a9ca62;
+  --animal-primary-color-hover: #b8d977;
+  --animal-primary-color-active: #8fb34d;
+  --animal-primary-color-bg: #eef6df;
+  --animal-success-color: #7fae45;
+  --animal-success-color-hover: #8fbe54;
+  --animal-success-color-active: #6c9937;
+  --animal-warning-color: #e8b84b;
+  --animal-warning-color-hover: #f0c665;
+  --animal-warning-color-active: #d2a338;
+  --animal-error-color: #dd6b5f;
+  --animal-error-color-hover: #e58378;
+  --animal-error-color-active: #c65348;
+  --animal-text-color: #1f2a30;
+  --animal-text-color-secondary: #5d6e73;
+  --animal-text-color-muted: #5d6e73;
+  --animal-text-color-disabled: #9ba9a4;
+  --animal-border-color: #dfe8dc;
+  --animal-border-color-hover: #b7c8ae;
+  --animal-border-color-light: #edf2ea;
+  --animal-bg-color: #ffffff;
+  --animal-bg-color-secondary: #f7faf3;
+  --animal-bg-color-disabled: #f1f4ef;
+  --animal-font-family: 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --animal-border-width: 1px;
+  --animal-border-radius-sm: 14px;
+  --animal-border-radius-base: 18px;
+  --animal-border-radius-lg: 24px;
+  --animal-shadow-sm: 0 2px 4px rgba(31, 56, 66, 0.05);
+  --animal-shadow-base: 0 6px 16px rgba(31, 56, 66, 0.08);
+  --animal-shadow-lg: 0 14px 32px rgba(31, 56, 66, 0.12);
 
   font-family: 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', system-ui, sans-serif;
   color: var(--color-ink);
@@ -1304,4 +1336,43 @@ body {
 
 .detail-actions button:last-child {
   background: var(--color-sky-soft);
+}
+
+
+/* ---- Animal Island UI integration ---- */
+.quick-card-slot {
+  list-style: none;
+}
+
+.library-quick-card {
+  min-height: 100px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.library-quick-card .quick-button {
+  min-height: 100px;
+  padding: 13px;
+}
+
+.search-bar > span {
+  flex: 1;
+  width: 100%;
+}
+
+.search-bar input {
+  width: 100%;
+  min-height: 44px;
+}
+
+.detail-actions button {
+  width: 100%;
+}
+
+.note-tags > * {
+  font-size: 0.6rem;
+}
+
+.detail-tags > * {
+  font-size: 0.68rem;
 }

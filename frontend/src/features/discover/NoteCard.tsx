@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Tag } from 'animal-island-ui'
 import { resolveImageUrl } from '../../lib/images'
 import type { NoteSummary } from '../../lib/notes'
 
@@ -46,7 +47,9 @@ export function NoteCard({ note, onOpen }: { note: NoteSummary; onOpen?: () => v
         <div className="note-card-foot">
           <div className="note-tags">
             {note.tags.slice(0, 2).map((tag) => (
-              <span key={tag}>{tag}</span>
+              <Tag key={tag} size="small" variant="soft" color="app-blue">
+                {tag}
+              </Tag>
             ))}
           </div>
           <span className="note-likes">♥ {note.likeCount}</span>

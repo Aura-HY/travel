@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { Button, Input } from 'animal-island-ui'
 import { fetchLocations, fetchNotes } from '../../lib/notes'
 import type { NoteLocation, NoteSummary } from '../../lib/notes'
 import { NoteCard } from './NoteCard'
@@ -148,17 +149,22 @@ export function DiscoverPage({
         </div>
 
         <form className="search-bar" onSubmit={handleSearch} role="search">
-          <input
+          <Input
             type="search"
             aria-label="搜索旅行笔记"
             placeholder="搜地点、标题、正文或标签"
             maxLength={50}
+            allowClear
             value={keywordInput}
             onChange={(event) => setKeywordInput(event.target.value)}
+            onClear={() => {
+              setKeywordInput('')
+              startQuery(city, '')
+            }}
           />
-          <button type="submit" className="search-button">
+          <Button type="primary" htmlType="submit" size="middle">
             搜索
-          </button>
+          </Button>
         </form>
         {keyword ? (
           <button type="button" className="text-button clear-search" onClick={clearSearch}>
@@ -181,17 +187,17 @@ export function DiscoverPage({
         <div className="empty-state" role="alert">
           <h2>笔记加载失败</h2>
           <p>{error}</p>
-          <button type="button" className="primary-button" onClick={() => startQuery(city, keyword)}>
+          <Button type="primary" onClick={() => startQuery(city, keyword)}>
             重新加载
-          </button>
+          </Button>
         </div>
       ) : notes.length === 0 ? (
         <div className="empty-state">
           <h2>没有匹配的笔记</h2>
           <p>换个关键词，或者回到全部地点看看。</p>
-          <button type="button" className="primary-button" onClick={resetFilters}>
+          <Button type="primary" onClick={resetFilters}>
             重置筛选
-          </button>
+          </Button>
         </div>
       ) : (
         <>
@@ -212,9 +218,9 @@ export function DiscoverPage({
           ) : loadingMore ? (
             <p className="load-more-state">正在加载更多…</p>
           ) : hasMore ? (
-            <button type="button" className="secondary-button" onClick={() => void loadMore()}>
+            <Button type="default" block onClick={() => void loadMore()}>
               加载更多
-            </button>
+            </Button>
           ) : (
             <p className="load-more-state">已经到底啦</p>
           )}

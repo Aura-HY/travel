@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
+import { Button, Card } from 'animal-island-ui'
 import { TravelScene } from '../../components/TravelScene'
 import { useAuth } from '../auth/useAuth'
 import { DestinationCarousel } from './DestinationCarousel'
@@ -12,10 +13,10 @@ interface HomePageProps {
 }
 
 const quickActions = [
-  { label: '记一笔', hint: '随手记账', tone: 'grass', icon: 'wallet' },
-  { label: '行李清单', hint: '出发前检查', tone: 'sky', icon: 'list' },
-  { label: '随途记', hint: '留住这一刻', tone: 'cream', icon: 'note' },
-  { label: '小帮手', hint: '酒店与票务', tone: 'sky', icon: 'compass' },
+  { label: '记一笔', hint: '随手记账', tone: 'grass', icon: 'wallet', cardColor: 'app-green' as const },
+  { label: '行李清单', hint: '出发前检查', tone: 'sky', icon: 'list', cardColor: 'app-blue' as const },
+  { label: '随途记', hint: '留住这一刻', tone: 'cream', icon: 'note', cardColor: 'app-yellow' as const },
+  { label: '小帮手', hint: '酒店与票务', tone: 'sky', icon: 'compass', cardColor: 'app-teal' as const },
 ]
 
 function QuickIcon({ name }: { name: string }) {
@@ -86,14 +87,16 @@ export function HomePage({ onOpenTab, onOpenDiscover }: HomePageProps) {
 
       <ul className="quick-grid home-quick-grid" aria-label="快捷功能">
         {quickActions.map((action) => (
-          <li key={action.label} className={`quick-card quick-card--${action.tone}`}>
-            <button type="button" className="quick-button" onClick={() => onOpenTab('ai')}>
-              <span className={`icon-tile icon-tile--${action.tone}`}>
-                <QuickIcon name={action.icon} />
-              </span>
-              <span className="quick-label">{action.label}</span>
-              <span className="quick-hint">{action.hint}</span>
-            </button>
+          <li key={action.label} className="quick-card-slot">
+            <Card color={action.cardColor} hoverable className="library-quick-card">
+              <button type="button" className="quick-button" onClick={() => onOpenTab('ai')}>
+                <span className={`icon-tile icon-tile--${action.tone}`}>
+                  <QuickIcon name={action.icon} />
+                </span>
+                <span className="quick-label">{action.label}</span>
+                <span className="quick-hint">{action.hint}</span>
+              </button>
+            </Card>
           </li>
         ))}
       </ul>
@@ -105,18 +108,18 @@ export function HomePage({ onOpenTab, onOpenDiscover }: HomePageProps) {
           <h2>我的旅程</h2>
           <p className="section-subtitle">每一趟，都值得慢慢记住</p>
         </div>
-        <button type="button" className="text-button" onClick={() => onOpenTab('ai')}>
+        <Button type="text" size="small" onClick={() => onOpenTab('ai')}>
           查看全部
-        </button>
+        </Button>
       </div>
 
       <div className="empty-state empty-state--compact">
         <span className="empty-orb" aria-hidden="true" />
         <h3>还没有旅程</h3>
         <p>从一句话开始，把想去的地方变成一段行程。</p>
-        <button type="button" className="secondary-button" onClick={openNewTrip}>
+        <Button type="default" block onClick={openNewTrip}>
           新建一段旅程
-        </button>
+        </Button>
       </div>
 
       <div className="home-reminder">

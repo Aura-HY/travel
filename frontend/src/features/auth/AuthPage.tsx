@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Button } from 'animal-island-ui'
 import type { FormEvent } from 'react'
 import { useAuth } from './useAuth'
 
@@ -260,12 +261,12 @@ export function AuthPage() {
             placeholder="8–64 位"
           />
           <FormError message={fieldError} />
-          <button type="submit" className="primary-button" disabled={submitting}>
+          <Button type="primary" htmlType="submit" block loading={submitting} disabled={submitting}>
             {submitting ? '请稍候…' : '登录'}
-          </button>
-          <button type="button" className="switch-mode" onClick={() => goTo('forgot')}>
+          </Button>
+          <Button type="text" className="switch-mode" onClick={() => goTo('forgot')}>
             忘记密码？
-          </button>
+          </Button>
         </form>
       ) : null}
 
@@ -287,9 +288,9 @@ export function AuthPage() {
             placeholder="再输入一次密码"
           />
           <FormError message={fieldError} />
-          <button type="submit" className="primary-button" disabled={submitting}>
+          <Button type="primary" htmlType="submit" block loading={submitting} disabled={submitting}>
             {submitting ? '请稍候…' : '注册'}
-          </button>
+          </Button>
         </form>
       ) : null}
 
@@ -297,17 +298,15 @@ export function AuthPage() {
         <form className="auth-form" onSubmit={handleVerify} noValidate>
           <OtpField value={otp} onChange={setOtp} />
           <FormError message={fieldError} />
-          <button type="submit" className="primary-button" disabled={submitting}>
+          <Button type="primary" htmlType="submit" block loading={submitting} disabled={submitting}>
             {submitting ? '验证中…' : '完成验证'}
-          </button>
-          <button
-            type="button"
-            className="switch-mode"
+          </Button>
+          <Button type="text" className="switch-mode"
             onClick={() => void handleResendVerification()}
             disabled={submitting || resend.seconds > 0}
           >
             {resend.seconds > 0 ? `重新发送（${resend.seconds}s）` : '重新发送验证码'}
-          </button>
+          </Button>
         </form>
       ) : null}
 
@@ -315,9 +314,9 @@ export function AuthPage() {
         <form className="auth-form" onSubmit={handleSendReset} noValidate>
           <EmailField email={email} onChange={setEmail} />
           <FormError message={fieldError} />
-          <button type="submit" className="primary-button" disabled={submitting}>
+          <Button type="primary" htmlType="submit" block loading={submitting} disabled={submitting}>
             {submitting ? '发送中…' : '发送验证码'}
-          </button>
+          </Button>
         </form>
       ) : null}
 
@@ -339,28 +338,26 @@ export function AuthPage() {
             placeholder="再输入一次新密码"
           />
           <FormError message={fieldError} />
-          <button type="submit" className="primary-button" disabled={submitting}>
+          <Button type="primary" htmlType="submit" block loading={submitting} disabled={submitting}>
             {submitting ? '提交中…' : '设置新密码'}
-          </button>
-          <button
-            type="button"
-            className="switch-mode"
+          </Button>
+          <Button type="text" className="switch-mode"
             onClick={() => void handleResendReset()}
             disabled={submitting || resend.seconds > 0}
           >
             {resend.seconds > 0 ? `重新发送（${resend.seconds}s）` : '重新发送验证码'}
-          </button>
+          </Button>
         </form>
       ) : null}
 
       {view !== 'login' ? (
-        <button type="button" className="switch-mode" onClick={() => goTo('login')}>
+        <Button type="text" className="switch-mode" onClick={() => goTo('login')}>
           返回登录
-        </button>
+        </Button>
       ) : (
-        <button type="button" className="switch-mode" onClick={() => goTo('register')}>
+        <Button type="text" className="switch-mode" onClick={() => goTo('register')}>
           还没有账号？去注册
-        </button>
+        </Button>
       )}
     </section>
   )
