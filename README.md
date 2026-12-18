@@ -18,15 +18,21 @@ AI 旅行规划应用：规划 → 出行 → 记账/清单/随记 → 回顾。
 frontend/            React + Vite + TypeScript + Capacitor（含 android/ 原生工程壳）
   src/               页面与组件；index.css 定义视觉 tokens
   capacitor.config.ts
-backend/             Spring Boot（Maven；mvnw / mvnw.cmd）
-supabase/            数据库迁移 / SQL / seed（待 BASE-2）
-docker-compose.yml   本地依赖（待 BASE-2）
+backend/             Spring Boot（Maven；mvnw / mvnw.cmd；JDBC PostgreSQL + Redis）
+supabase/            Supabase 本地栈配置（config.jsonc）、migrations/、seed.sql、邮件模板
+docker-compose.yml   本地 Redis
 ```
 
-## 常用命令
+## 本地基础设施（BASE-2）
 
 ```powershell
-# 前端
+# 1) 本地 Supabase 栈（Postgres/Auth/REST/Storage/Studio/Mailpit），在 travel/ 目录：
+npm install
+npm run db:start     # 首次会拉取镜像；完成后见 supabase status 输出
+npm run infra:up     # 启动 Redis
+npm run db:reset     # 重建本地库并应用 migrations + seed（可重复）
+
+# 2) 前端
 cd frontend
 npm ci
 npm run dev          # 本地开发
@@ -34,14 +40,14 @@ npm run typecheck
 npm run lint
 npm run test         # Vitest
 npm run build
-npm run cap:sync     # 构建并同步到 android/
+npm run cap:sync     # 构建并同步到 android/（仅真机/APK/原生配置变更时需要）
 
-# 后端（注意：JAVA_HOME 需指向 JDK 17+；本机若默认是 JDK 11 可临时 set "JAVA_HOME=" 或设为 C:\soft\JAVA）
+# 3) 后端（JAVA_HOME 需指向 JDK 17+；本机默认 JDK 11 时可 set "JAVA_HOME=" 用 PATH 的 Java 17）
 cd backend
-.\mvnw.cmd test
+.\mvnw.cmd test      # 含 InfraIntegrationTests：连本地 Postgres(54322) 与 Redis(6379)
 ```
 
-在上级目录 `旅行设计/` 运行一键验证：`node scripts/verify.mjs`（配置见上级 `loop.config.json`）。
+在上级目录 `旅行设计/` 运行一键验证：`node scripts/verify.mjs`（自动启动本地栈、重置迁移、启动 Redis，再跑前后端检查）。
 
 ## 视觉与交互基线（D-005）
 
