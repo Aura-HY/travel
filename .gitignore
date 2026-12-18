@@ -1,0 +1,15 @@
+node_modules/
+dist/
+build/
+target/
+.gradle/
+*.log
+loop-logs/
+.env
+.env.*
+!.env.example
+*.local
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
