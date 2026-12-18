@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-CN">
+  <body style="margin:0;padding:24px;background:#f5f8f2;font-family:'PingFang SC','Microsoft YaHei',sans-serif;color:#1f2a30;">
+    <div style="max-width:520px;margin:0 auto;padding:28px;background:#ffffff;border:1px solid #e3eae2;border-radius:24px;">
+      <p style="margin:0 0 6px;color:#4f6d2f;font-size:12px;font-weight:700;letter-spacing:1px;">AITravel · 慢慢游</p>
+      <h1 style="margin:0 0 12px;font-size:22px;">重置密码</h1>
+      <p style="margin:0 0 14px;color:#5d6e73;font-size:14px;line-height:1.6;">我们收到了重置 AITravel 账号密码的请求。在页面输入下面的 6 位验证码继续：</p>
+      <p style="margin:0 0 16px;font-size:30px;font-weight:800;letter-spacing:6px;">{{ .Token }}</p>
+      <p style="margin:0 0 16px;font-size:13px;line-height:1.6;color:#5d6e73;">也可以点击链接设置新密码：<br /><a href="{{ .ConfirmationURL }}" style="color:#0369a1;">去重置密码</a></p>
+      <p style="margin:0;color:#8a9a9e;font-size:12px;line-height:1.6;">验证码 1 小时内有效；如果不是你本人发起的请求，请忽略此邮件，你的密码不会改变。</p>
+    </div>
+  </body>
+</html>

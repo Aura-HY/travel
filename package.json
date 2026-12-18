@@ -1,0 +1,17 @@
+{
+  "name": "aitravel",
+  "private": true,
+  "version": "0.0.0",
+  "description": "AITravel 本地开发与测试基础设施脚本（Supabase 本地栈 + Redis）",
+  "scripts": {
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:status": "supabase status",
+    "db:reset": "supabase db reset",
+    "infra:up": "docker compose up -d --wait",
+    "infra:down": "docker compose down"
+  },
+  "devDependencies": {
+    "supabase": "^3.7.0"
+  }
+}
