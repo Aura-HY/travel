@@ -2,28 +2,53 @@
 
 AI 旅行规划应用：规划 → 出行 → 记账/清单/随记 → 回顾。本仓库**只存放项目代码**；产品设计文档与 AI 工作流配置位于上级目录（`旅行设计/`，非 git 仓库）。
 
-## 技术栈
+## 技术栈与版本
 
-- 客户端：React + Vite + TypeScript，使用 Capacitor 打包为 Android 应用
-- 后端：Spring Boot（Java，Maven）
-- 数据库/存储：Supabase（PostgreSQL + Storage 等）
+- 客户端：React 19 + Vite 8 + TypeScript 6，使用 Capacitor 8（`8.7.1`，Node 22 兼容）打包为 Android 应用
+- 后端：Spring Boot `4.2.1`（Java 17，Maven Wrapper `3.10.2`）
+- 数据库/存储：Supabase（PostgreSQL + Storage）
 - 缓存/会话/限流：Redis
-- 认证：JWT
-- 本地/部署：Docker / docker compose
+- 认证：Supabase Auth（邮箱+密码，邮箱验证 + 找回密码）；Spring Boot 通过 JWKS 校验 Supabase JWT
+- 数据访问（D-004）：客户端仅直连 Supabase Auth；业务数据与文件全部经 Spring Boot API，不直连 Supabase Data API/Storage
+- 本地/部署：Docker / docker compose（本机待安装，BASE-2 补齐）
 
-## 规划目录
+## 目录
 
 ```
-frontend/            React + Vite + TypeScript + Capacitor
-backend/             Spring Boot（Maven）
-supabase/            数据库迁移 / SQL / seed
-docker-compose.yml   本地依赖（Postgres/Supabase、Redis 等）
+frontend/            React + Vite + TypeScript + Capacitor（含 android/ 原生工程壳）
+  src/               页面与组件；index.css 定义视觉 tokens
+  capacitor.config.ts
+backend/             Spring Boot（Maven；mvnw / mvnw.cmd）
+supabase/            数据库迁移 / SQL / seed（待 BASE-2）
+docker-compose.yml   本地依赖（待 BASE-2）
 ```
 
-> 目前仓库仅完成初始化，工程代码将在 BASE-1 story 中创建；创建后请同步更新上级 `AGENTS.md` 与 `docs/ARCHITECTURE.md` 的命令与目录说明。
+## 常用命令
+
+```powershell
+# 前端
+cd frontend
+npm ci
+npm run dev          # 本地开发
+npm run typecheck
+npm run lint
+npm run test         # Vitest
+npm run build
+npm run cap:sync     # 构建并同步到 android/
+
+# 后端（注意：JAVA_HOME 需指向 JDK 17+；本机若默认是 JDK 11 可临时 set "JAVA_HOME=" 或设为 C:\soft\JAVA）
+cd backend
+.\mvnw.cmd test
+```
+
+在上级目录 `旅行设计/` 运行一键验证：`node scripts/verify.mjs`（配置见上级 `loop.config.json`）。
+
+## 视觉与交互基线（D-005）
+
+参考上级 `产品风格设计/风格设计.png`：年轻、简洁、略不规则的圆角卡片、小图标色块点缀；主色天空蓝 `#BFE2F4` / 草地绿 `#A9CA62`，墨色 `#1F2A30`。前端 tokens 位于 `frontend/src/index.css`，规范见上级 `.opencode/skills/frontend-design/SKILL.md`。
 
 ## 约定
 
-- 规则与工作流：见上级 `AGENTS.md`、`AI_WORKFLOW.md`、`docs/`；在上级目录运行 `node scripts/verify.mjs` 验证、`node scripts/loop.mjs --item <ID>` 迭代。
+- 规则与工作流：见上级 `AGENTS.md`、`AI_WORKFLOW.md`、`docs/`；在上级目录运行 `node scripts/loop.mjs --item <ID>` 迭代。
 - 提交规范：Conventional Commits，小步原子提交（如 `feat(auth): 邮箱注册与登录`、`fix(notes): 修复搜索空态`）；默认本地提交，不主动推送或合并。
-- 安全：不提交 `.env`、密钥、令牌、Supabase service role key 或 LLM API Key；私有数据接口必须做用户归属校验。
+- 安全：不提交 `.env`、密钥、令牌、Supabase secret/service_role key 或 LLM API Key；业务接口必须做 JWT 校验与用户归属校验。
