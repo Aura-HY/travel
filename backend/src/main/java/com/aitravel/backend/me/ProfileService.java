@@ -5,13 +5,16 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 用户业务资料：首次鉴权请求时按需创建（昵称先用邮箱前缀占位），之后以 profiles 表为准。
- * 授权只依赖已验签 JWT 的 sub，不读取 user_metadata。
+ * 真实登录用户的业务资料。
+ * - 221 个既有 users 是虚拟作者，auth_uid 为 null，不参与登录；
+ * - Supabase Auth 用户首次访问时按 auth_uid 创建/关联 users 行；
+ * - 授权只使用验签后的 JWT sub，不读取 user_metadata。
  */
 @Service
 public class ProfileService {
@@ -23,49 +26,67 @@ public class ProfileService {
 	}
 
 	@Transactional
-	public MeResponse getOrCreate(UUID userId, String email) {
-		Optional<String> existing = findNickname(userId);
+	public MeResponse getOrCreate(UUID authUid, String email) {
+		Optional<MeResponse> existing = findByAuthUid(authUid);
 		if (existing.isPresent()) {
-			return toResponse(userId, email, existing.get());
+			return existing.get();
 		}
+
+		if (email != null && !email.isBlank()) {
+			Optional<MeResponse> byEmail = findByEmail(email);
+			if (byEmail.isPresent()) {
+				jdbcTemplate.update("update public.users set auth_uid = ?, updated_at = now() where id = ?",
+						authUid, byEmail.get().id());
+				return findByAuthUid(authUid).orElseGet(() -> byEmail.get());
+			}
+		}
+
+		String username = "auth_" + authUid.toString().replace("-", "");
 		String nickname = fallbackNickname(email);
-		jdbcTemplate.update(
-				"insert into public.profiles (id, nickname) values (?, ?) on conflict (id) do nothing",
-				userId, nickname);
-		return toResponse(userId, email, findNickname(userId).orElse(nickname));
+		try {
+			jdbcTemplate.update("""
+					insert into public.users
+					  (username, nickname, email, role, status, source, auth_uid, password_hash)
+					values (?, ?, ?, 'user', 'active', 'auth', ?, null)
+					""", username, nickname, blankToNull(email), authUid);
+		}
+		catch (DuplicateKeyException ignored) {
+			// 并发首次请求：另一请求已创建，下面重新读取即可。
+		}
+		return findByAuthUid(authUid).orElseThrow(() -> new IllegalStateException("创建用户资料失败"));
 	}
 
 	@Transactional
-	public MeResponse updateNickname(UUID userId, String email, String rawNickname) {
+	public MeResponse updateNickname(UUID authUid, String email, String rawNickname) {
 		String nickname = rawNickname.trim();
+		MeResponse current = getOrCreate(authUid, email);
 		jdbcTemplate.update(
-				"insert into public.profiles (id, nickname) values (?, ?) "
-						+ "on conflict (id) do update set nickname = excluded.nickname, updated_at = now()",
-				userId, nickname);
-		return toResponse(userId, email, nickname);
+				"update public.users set nickname = ?, updated_at = now() where id = ?",
+				nickname, current.id());
+		return findByAuthUid(authUid).orElseThrow(() -> new IllegalStateException("更新用户资料失败"));
 	}
 
-	private Optional<String> findNickname(UUID userId) {
+	private Optional<MeResponse> findByAuthUid(UUID authUid) {
 		return jdbcTemplate.query(
-				"select nickname, created_at from public.profiles where id = ?",
-				(rs, rowNum) -> rs.getString("nickname"),
-				userId).stream().findFirst();
+				"select id, auth_uid, email, nickname, created_at from public.users where auth_uid = ?",
+				this::map, authUid).stream().findFirst();
 	}
 
-	private Instant findCreatedAt(UUID userId) {
+	private Optional<MeResponse> findByEmail(String email) {
 		return jdbcTemplate.query(
-				"select created_at from public.profiles where id = ?",
-				(rs, rowNum) -> toInstant(rs),
-				userId).stream().findFirst().orElseGet(Instant::now);
+				"select id, auth_uid, email, nickname, created_at from public.users where email = ? and auth_uid is null",
+				this::map, email).stream().findFirst();
 	}
 
-	private static Instant toInstant(ResultSet rs) throws SQLException {
-		java.sql.Timestamp timestamp = rs.getTimestamp("created_at");
-		return timestamp == null ? Instant.now() : timestamp.toInstant();
-	}
-
-	private MeResponse toResponse(UUID userId, String email, String nickname) {
-		return new MeResponse(userId, email, nickname, findCreatedAt(userId));
+	private MeResponse map(ResultSet rs, int rowNum) throws SQLException {
+		java.sql.Timestamp createdAt = rs.getTimestamp("created_at");
+		UUID authUid = rs.getObject("auth_uid", UUID.class);
+		return new MeResponse(
+				rs.getLong("id"),
+				authUid,
+				rs.getString("email"),
+				rs.getString("nickname"),
+				createdAt == null ? Instant.now() : createdAt.toInstant());
 	}
 
 	private static String fallbackNickname(String email) {
@@ -77,5 +98,9 @@ public class ProfileService {
 			return "旅行者";
 		}
 		return localPart.length() > 24 ? localPart.substring(0, 24) : localPart;
+	}
+
+	private static String blankToNull(String value) {
+		return value == null || value.isBlank() ? null : value.trim();
 	}
 }

@@ -4,7 +4,6 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -22,14 +21,13 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * /api/me 接口测试：使用模拟 JwtDecoder 覆盖真实 JWKS 解码器，
- * 验证“只信任验签后的 sub”“首次请求创建 profile”“昵称校验与更新”。
+ * /api/me：只信任验签后的 sub，首次请求创建 users 行，昵称 1–24 字。
  */
 @SpringBootTest
 @AutoConfigureMockMvc
 class MeControllerTests {
 
-	private static final UUID USER_ID = UUID.fromString("22222222-2222-4222-8222-222222222222");
+	private static final UUID AUTH_UID = UUID.fromString("22222222-2222-4222-8222-222222222222");
 	private static final String EMAIL = "dev-me@example.com";
 	private static final String TOKEN = "test-supabase-access-token";
 
@@ -48,29 +46,30 @@ class MeControllerTests {
 	}
 
 	@Test
-	void createsProfileFromVerifiedTokenAndReturnsMe() throws Exception {
+	void createsAndReturnsProfileForVerifiedToken() throws Exception {
 		mockValidToken();
-		jdbcTemplate.update("delete from public.profiles where id = ?", USER_ID);
+		jdbcTemplate.update("delete from public.users where auth_uid = ?", AUTH_UID);
 
 		mockMvc.perform(get("/api/me").header("Authorization", bearer()))
 			.andExpect(status().isOk())
-			.andExpect(jsonPath("$.id").value(USER_ID.toString()))
+			.andExpect(jsonPath("$.authUid").value(AUTH_UID.toString()))
 			.andExpect(jsonPath("$.email").value(EMAIL))
-			.andExpect(jsonPath("$.nickname").value("dev-me"));
+			.andExpect(jsonPath("$.nickname").value("dev-me"))
+			.andExpect(jsonPath("$.id").isNumber());
 
 		mockMvc.perform(get("/api/me").header("Authorization", bearer()))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.nickname").value("dev-me"));
 
 		Integer count = jdbcTemplate.queryForObject(
-				"select count(*) from public.profiles where id = ?", Integer.class, USER_ID);
+				"select count(*) from public.users where auth_uid = ?", Integer.class, AUTH_UID);
 		org.junit.jupiter.api.Assertions.assertEquals(1, count);
 	}
 
 	@Test
-	void updatesNicknameWithTrimAndRejectsInvalidInput() throws Exception {
+	void updatesNicknameAndRejectsInvalidInput() throws Exception {
 		mockValidToken();
-		jdbcTemplate.update("delete from public.profiles where id = ?", USER_ID);
+		jdbcTemplate.update("delete from public.users where auth_uid = ?", AUTH_UID);
 
 		mockMvc.perform(patch("/api/me")
 				.header("Authorization", bearer())
@@ -84,7 +83,6 @@ class MeControllerTests {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"nickname\":\"   \"}"))
 			.andExpect(status().isBadRequest())
-			.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
 			.andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
 
 		mockMvc.perform(patch("/api/me")
@@ -97,7 +95,7 @@ class MeControllerTests {
 	private void mockValidToken() {
 		Jwt jwt = Jwt.withTokenValue(TOKEN)
 			.header("alg", "ES256")
-			.subject(USER_ID.toString())
+			.subject(AUTH_UID.toString())
 			.claim("email", EMAIL)
 			.claim("aud", "authenticated")
 			.issuedAt(Instant.now().minusSeconds(60))

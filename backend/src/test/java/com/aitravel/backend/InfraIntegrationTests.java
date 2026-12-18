@@ -14,14 +14,11 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * BASE-2 基础设施集成测试：需要本地 Supabase 栈（Postgres）与 Redis 已启动。
- * 启动方式：travel 目录执行 `npm run db:start` 与 `npm run infra:up`。
+ * 本地基础设施集成测试：需要本地 Supabase 栈与 Redis 已启动
+ * （travel 目录执行 npm run db:start、db:local:setup、infra:up）。
  */
 @SpringBootTest
 class InfraIntegrationTests {
-
-	private static final UUID SEED_PROFILE_ID =
-			UUID.fromString("11111111-1111-4111-8111-111111111111");
 
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
@@ -30,16 +27,13 @@ class InfraIntegrationTests {
 	private StringRedisTemplate redisTemplate;
 
 	@Test
-	void connectsToLocalPostgresAndSeesSeedProfile() {
+	void connectsToLocalPostgres() {
 		Integer one = jdbcTemplate.queryForObject("select 1", Integer.class);
 		assertEquals(1, one);
 
-		Integer count = jdbcTemplate.queryForObject(
-				"select count(*) from public.profiles where id = ?",
-				Integer.class,
-				SEED_PROFILE_ID);
-		assertNotNull(count);
-		assertEquals(1, count);
+		Integer users = jdbcTemplate.queryForObject("select count(*) from public.users", Integer.class);
+		assertNotNull(users);
+		assertTrue(users >= 1, "fixture 用户应至少 1 条");
 	}
 
 	@Test
