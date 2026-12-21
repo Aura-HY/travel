@@ -11,9 +11,9 @@ public interface PlanningSourceResolver {
 
 	ResolvedScope resolve(UUID authUid, Map<String, Object> scope);
 
-	/** 引用的原文是否仍公开可读（撤回/草稿为不可用；仅取消收藏或移出分类仍可读）。 */
+	/** 引用的原文是否仍公开可读（撤回/草稿为不可用；仅取消收藏或移出分类仍可读）。默认按不可用处理，真实实现必须覆盖。 */
 	default Set<Long> publiclyAvailable(Collection<Long> noteIds) {
-		return noteIds == null ? Set.of() : Set.copyOf(noteIds);
+		return Set.of();
 	}
 
 	record NoteMaterial(Long id, String title, String city, String content, List<String> tags) {

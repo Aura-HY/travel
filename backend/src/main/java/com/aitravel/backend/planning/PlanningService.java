@@ -40,8 +40,11 @@ public class PlanningService {
 	private static final Pattern PLANNING_INTENT = Pattern.compile(
 			"规划|行程|安排|攻略|想去|去玩|预算|交通|步行|自驾|高铁|飞机|出发");
 	private static final Pattern CONFIRMATION_INTENT = Pattern.compile("冲突|矛盾|不一致|无法同时|请确认|需要确认");
-	private static final Pattern PLANNING_REQUEST = Pattern.compile(
-			"规划|行程|安排|计划|生成|攻略|想去|去.{0,8}玩|玩.{0,8}[一二两三四五六七1234567]\\s*天|几天|怎么玩|如何玩|怎么安排|如何安排|怎么规划|如何规划");
+	private static final Pattern PLANNING_ACTION = Pattern.compile(
+			"规划|行程|安排|计划|生成|攻略|想去|去.{0,8}玩|第[一二两三四五六七\\d]+天|调整|改一下");
+	private static final Pattern PLANNING_STRONG = Pattern.compile(
+			"规划|行程|计划|生成|攻略|想去|去.{0,8}玩|第[一二两三四五六七\\d]+天|调整|改一下");
+	private static final Pattern PLANNING_DURATION = Pattern.compile("(?:[一二两三四五六七\\d]+)\\s*天|几天");
 	private static final Pattern QUESTION_INTENT = Pattern.compile("[?？]|哪|怎么|如何|什么|是否|吗|多少|为什么|有没有|推荐");
 
 	private final String url;
@@ -110,7 +113,7 @@ public class PlanningService {
 			return messageResponse("实时天气查询暂不可用，建议出行前查看天气应用，并据此调整室内外安排。",
 					existing, resolved.notice());
 		}
-		boolean explicitPlan = PLANNING_REQUEST.matcher(text).find();
+		boolean explicitPlan = explicitPlanningIntent(text);
 		if (favoriteScope && QUESTION_INTENT.matcher(text).find() && !explicitPlan) {
 			try {
 				Map<String, Object> questionConditions = new LinkedHashMap<>(existing);
@@ -149,6 +152,12 @@ public class PlanningService {
 			}
 			boolean needsConfirmation = confirmNode.isBoolean() && confirmNode.asBoolean();
 			Map<String, Object> merged = mergeConditions(existing, extracted, outOfRangeDays);
+			if (favoriteScope) {
+				String mentioned = mentionedCity(resolved.notes(), text);
+				if (mentioned != null) {
+					merged.put("destination", mentioned);
+				}
+			}
 			if (needsConfirmation || CONFIRMATION_INTENT.matcher(modelReply).find()) {
 				return messageResponse(modelReply, merged, resolved.notice());
 			}
@@ -512,6 +521,13 @@ public class PlanningService {
 		return grams;
 	}
 
+	private static boolean explicitPlanningIntent(String text) {
+		boolean question = QUESTION_INTENT.matcher(text).find();
+		return PLANNING_STRONG.matcher(text).find()
+				|| PLANNING_DURATION.matcher(text).find()
+				|| (PLANNING_ACTION.matcher(text).find() && !question);
+	}
+
 	private static String normalizeForMatch(String value) {
 		return value == null ? "" : value.toLowerCase(java.util.Locale.ROOT).replaceAll("[^\\p{IsHan}A-Za-z0-9]", "");
 	}
@@ -565,9 +581,14 @@ public class PlanningService {
 			published = sourceResolver.publiclyAvailable(ids);
 		}
 		catch (Exception exception) {
-			return new SourceRevalidation(sources, false, false);
+			List<Source> unchecked = new ArrayList<>();
+			for (Source source : sources) {
+				unchecked.add(new Source(source.noteId(), source.title(), source.city(), false));
+			}
+			return new SourceRevalidation(unchecked, true, false);
 		}
 		Set<Long> inScope = new HashSet<>();
+		boolean scopeUnknown = false;
 		try {
 			PlanningSourceResolver.ResolvedScope current = sourceResolver.resolve(authUid, scope);
 			if (current != null && !current.unavailable()) {
@@ -576,11 +597,11 @@ public class PlanningService {
 				}
 			}
 			else if (current == null) {
-				inScope.addAll(ids);
+				scopeUnknown = true;
 			}
 		}
 		catch (Exception exception) {
-			inScope.addAll(ids);
+			scopeUnknown = true;
 		}
 		boolean withdrawn = false;
 		boolean scopeChanged = false;
@@ -591,7 +612,7 @@ public class PlanningService {
 			if (!available) {
 				withdrawn = true;
 			}
-			else if (!inScope.contains(source.noteId())) {
+			else if (scopeUnknown || !inScope.contains(source.noteId())) {
 				scopeChanged = true;
 			}
 		}

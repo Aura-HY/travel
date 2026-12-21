@@ -259,8 +259,8 @@ class PlanningServiceTests {
 				}
 			});
 			server.start();
-			PlanningSourceResolver resolver = (authUid, scope) -> PlanningSourceResolver.ResolvedScope.available(
-					List.of(westsLakeNote(), longjingNote()), null);
+			PlanningSourceResolver resolver = availableResolver(
+					List.of(westsLakeNote(), longjingNote()));
 			PlanningService service = new PlanningService(
 					"http://127.0.0.1:" + server.getAddress().getPort() + "/favorite-plan",
 					"test", "test", resolver);
@@ -297,8 +297,8 @@ class PlanningServiceTests {
 						"{\"reply\":\"从断桥出发，沿白堤走到苏堤。\",\"citedNoteIds\":[1,2,99]}");
 			});
 			server.start();
-			PlanningSourceResolver resolver = (authUid, scope) -> PlanningSourceResolver.ResolvedScope.available(
-					List.of(westsLakeNote(), longjingNote()), null);
+			PlanningSourceResolver resolver = availableResolver(
+					List.of(westsLakeNote(), longjingNote()));
 			PlanningService service = new PlanningService(
 					"http://127.0.0.1:" + server.getAddress().getPort() + "/favorite-answer",
 					"test", "test", resolver);
@@ -338,14 +338,13 @@ class PlanningServiceTests {
 				respond(exchange, 200, responses.get(calls.getAndIncrement()));
 			});
 			server.start();
-			PlanningSourceResolver resolver = (authUid, scope) -> PlanningSourceResolver.ResolvedScope.available(
-					List.of(westsLakeNote()), null);
+			PlanningSourceResolver resolver = availableResolver(List.of(westsLakeNote()));
 			PlanningService service = new PlanningService(
 					"http://127.0.0.1:" + server.getAddress().getPort() + "/explicit-plan",
 					"test", "test", resolver);
 
 			PlanningService.Response first = service.respond(AUTH_UID,
-					"杭州两天怎么安排，步行和公共交通", Map.of(),
+					"杭州两天怎么玩，步行和公共交通", Map.of(),
 					Map.of("mode", "selected", "ids", List.of(1)));
 			assertEquals("itinerary", first.kind());
 			assertEquals(2, first.plan().dayPlans().size());
@@ -363,6 +362,62 @@ class PlanningServiceTests {
 	}
 
 	@Test
+	void favoriteHowToPlayQuestionAnswersFromNotesWithoutPlanningContext() throws Exception {
+		HttpServer server = server();
+		AtomicInteger calls = new AtomicInteger();
+		try {
+			server.createContext("/how-to-play", exchange -> {
+				calls.incrementAndGet();
+				exchange.getRequestBody().readAllBytes();
+				respond(exchange, 200, "{\"reply\":\"沿白堤慢慢走到苏堤。\",\"citedNoteIds\":[1]}");
+			});
+			server.start();
+			PlanningService service = new PlanningService(
+					"http://127.0.0.1:" + server.getAddress().getPort() + "/how-to-play",
+					"test", "test", availableResolver(List.of(westsLakeNote())));
+
+			PlanningService.Response response = service.respond(AUTH_UID,
+					"西湖怎么玩？", Map.of(),
+					Map.of("mode", "selected", "ids", List.of(1)));
+
+			assertEquals("answer", response.kind());
+			assertEquals("沿白堤慢慢走到苏堤。", response.reply());
+			assertEquals(1, response.sources().size());
+			assertTrue(response.plan() == null);
+			assertEquals(1, calls.get());
+		} finally {
+			server.stop(0);
+		}
+	}
+
+	@Test
+	void favoriteExplicitPlanUsesCityMentionedInQuestion() throws Exception {
+		HttpServer server = server();
+		try {
+			server.createContext("/plan-city", statefulPlanHandler(
+					inner("已记录", conditions(null, 2, "步行和公共交通", null)),
+					plan("苏州两天慢游", """
+							[{"day":1,"items":[{"title":"平江路清晨","detail":"沿河慢走","noteId":4}]},
+							 {"day":2,"items":[{"title":"自由安排","detail":"慢慢逛","noteId":null}]}]
+							""", "出发前核验开放时间与票价。")));
+			server.start();
+			PlanningService service = new PlanningService(
+					"http://127.0.0.1:" + server.getAddress().getPort() + "/plan-city",
+					"test", "test", availableResolver(List.of(suzhouNote())));
+
+			PlanningService.Response response = service.respond(AUTH_UID,
+					"苏州两天怎么安排，步行和公共交通", Map.of("destination", "杭州", "days", 2),
+					Map.of("mode", "selected", "ids", List.of(4)));
+
+			assertEquals("itinerary", response.kind());
+			assertEquals("苏州", response.conditions().get("destination"));
+			assertEquals(List.of(4L), response.sources().stream().map(PlanningService.Source::noteId).toList());
+		} finally {
+			server.stop(0);
+		}
+	}
+
+	@Test
 	void favoriteQuestionWithoutMatchingMaterialReturnsThreeOptions() throws Exception {
 		HttpServer server = server();
 		AtomicInteger calls = new AtomicInteger();
@@ -373,8 +428,7 @@ class PlanningServiceTests {
 				respond(exchange, 200, inner("你想了解什么？", conditions(null, null, null, null)));
 			});
 			server.start();
-			PlanningSourceResolver resolver = (authUid, scope) -> PlanningSourceResolver.ResolvedScope.available(
-					List.of(longjingNote()), null);
+			PlanningSourceResolver resolver = availableResolver(List.of(longjingNote()));
 			PlanningService service = new PlanningService(
 					"http://127.0.0.1:" + server.getAddress().getPort() + "/no-match",
 					"test", "test", resolver);
@@ -406,8 +460,7 @@ class PlanningServiceTests {
 						"{\"reply\":\"不应调用\",\"citedNoteIds\":[2]}");
 			});
 			server.start();
-			PlanningSourceResolver resolver = (authUid, scope) -> PlanningSourceResolver.ResolvedScope.available(
-					List.of(longjingNote()), null);
+			PlanningSourceResolver resolver = availableResolver(List.of(longjingNote()));
 			PlanningService service = new PlanningService(
 					"http://127.0.0.1:" + server.getAddress().getPort() + "/no-relevant",
 					"test", "test", resolver);
@@ -433,8 +486,7 @@ class PlanningServiceTests {
 						"{\"reply\":\"沿平江路慢慢走。\",\"citedNoteIds\":[4]}");
 			});
 			server.start();
-			PlanningSourceResolver resolver = (authUid, scope) -> PlanningSourceResolver.ResolvedScope.available(
-					List.of(suzhouNote()), null);
+			PlanningSourceResolver resolver = availableResolver(List.of(suzhouNote()));
 			PlanningService service = new PlanningService(
 					"http://127.0.0.1:" + server.getAddress().getPort() + "/city-question",
 					"test", "test", resolver);
@@ -510,6 +562,11 @@ class PlanningServiceTests {
 							? ResolvedScope.available(List.of(westsLakeNote()), null)
 							: ResolvedScope.unavailable("该资料范围暂无可用笔记，请重新选择。");
 				}
+
+				@Override
+				public java.util.Set<Long> publiclyAvailable(java.util.Collection<Long> noteIds) {
+					return new java.util.HashSet<>(noteIds);
+				}
 			};
 			PlanningService service = new PlanningService(
 					"http://127.0.0.1:" + server.getAddress().getPort() + "/unfavorite-during-plan",
@@ -563,6 +620,21 @@ class PlanningServiceTests {
 	}
 
 	private static final UUID AUTH_UID = UUID.fromString("44444444-4444-4444-8444-444444444444");
+
+	private static PlanningSourceResolver availableResolver(
+			List<PlanningSourceResolver.NoteMaterial> notes) {
+		return new PlanningSourceResolver() {
+			@Override
+			public ResolvedScope resolve(java.util.UUID authUid, Map<String, Object> scope) {
+				return ResolvedScope.available(notes, null);
+			}
+
+			@Override
+			public java.util.Set<Long> publiclyAvailable(java.util.Collection<Long> noteIds) {
+				return new java.util.HashSet<>(noteIds);
+			}
+		};
+	}
 
 	private static PlanningSourceResolver.NoteMaterial westsLakeNote() {
 		return new PlanningSourceResolver.NoteMaterial(1L, "西湖清晨，从断桥走到苏堤", "杭州",
