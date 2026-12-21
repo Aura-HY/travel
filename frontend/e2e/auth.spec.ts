@@ -357,6 +357,13 @@ test.describe('认证页面（移动端视口）', () => {
     await scopeDialog.getByRole('checkbox', { name: new RegExp(title) }).check()
     await scopeDialog.getByRole('button', { name: '应用范围' }).click()
     await expect(page.getByText('资料范围：手选 1 篇')).toBeVisible()
+    await page.getByLabel('旅行需求').fill('想去杭州')
+    await page.route('**/api/planning/messages', async (route) => {
+      await route.fulfill({ status: 503, json: { message: '规划服务暂不可用，请稍后重试' } })
+    }, { times: 1 })
+    await page.getByRole('button', { name: '发送', exact: true }).click()
+    await expect(page.getByRole('alert')).toContainText('规划服务暂不可用')
+    await expect(page.getByLabel('旅行需求')).toHaveValue('想去杭州')
     await openFavorites()
     await categoryButton('CityWalk').click()
     await expect(note).toBeVisible()

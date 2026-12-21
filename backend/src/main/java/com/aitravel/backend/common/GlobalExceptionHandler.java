@@ -7,9 +7,16 @@ import com.aitravel.backend.note.FavoriteNotFoundException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+	@ExceptionHandler(ResponseStatusException.class)
+	ResponseEntity<ApiError> handleServiceUnavailable(ResponseStatusException exception) {
+		return ResponseEntity.status(exception.getStatusCode())
+			.body(ApiError.of("SERVICE_UNAVAILABLE", exception.getReason()));
+	}
 
 	@ExceptionHandler(MethodArgumentNotValidException.class)
 	ResponseEntity<ApiError> handleValidation(MethodArgumentNotValidException exception) {

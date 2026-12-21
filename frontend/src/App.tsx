@@ -11,6 +11,7 @@ import type { PlanningCategory } from './features/favorites/FavoritesPage'
 import type { FavoriteCategories } from './lib/favorites'
 import { PlanningScopePanel } from './features/planning/PlanningScope'
 import type { PlanningScope } from './features/planning/PlanningScope'
+import { PlanningChat } from './features/planning/PlanningChat'
 
 type Tab = 'home' | 'discover' | 'ai' | 'me'
 
@@ -104,17 +105,18 @@ function LoginPrompt({ message, onLogin }: { message: string; onLogin: () => voi
   )
 }
 
-function AiPlaceholder({ token, scope, onApply }: { token: string; scope: PlanningScope; onApply: (scope: PlanningScope) => void }) {
+function AiPlaceholder({ token, scope, onApply, active }: {
+  token: string
+  scope: PlanningScope
+  onApply: (scope: PlanningScope) => void
+  active: boolean
+}) {
   return (
-    <section className="placeholder-page">
+    <section className="page ai-page" aria-labelledby="ai-title">
       <p className="eyebrow">PLAN IT SLOWLY</p>
-      <h1>AI 规划</h1>
-      <PlanningScopePanel token={token} scope={scope} onApply={onApply} />
-      <div className="empty-state empty-state--compact">
-        <span className="empty-orb" aria-hidden="true" />
-        <h3>小慢正在准备中</h3>
-        <p>接下来可以从一句话开始，生成可保存的逐日行程。</p>
-      </div>
+      <h1 id="ai-title">AI 规划</h1>
+      <PlanningScopePanel token={token} scope={scope} onApply={onApply} active={active} />
+      <PlanningChat token={token} scope={scope} />
     </section>
   )
 }
@@ -302,9 +304,9 @@ function TravelShell() {
           {tab === 'home' ? (user ? <HomePage onOpenTab={changeTab} onOpenDiscover={openDiscover} /> : (
             <LoginPrompt message="登录后可以管理你的旅程和旅行记录。" onLogin={openAuth} />
           )) : null}
-          {tab === 'ai' ? (user && session ? <AiPlaceholder token={session.access_token} scope={planningScope} onApply={setPlanningScope} /> : (
+          {user && session ? <div hidden={tab !== 'ai'}><AiPlaceholder key={user.id} token={session.access_token} scope={planningScope} onApply={setPlanningScope} active={tab === 'ai'} /></div> : tab === 'ai' ? (
             <LoginPrompt message="登录后使用 AI 规划，保存属于你的行程。" onLogin={openAuth} />
-          )) : null}
+          ) : null}
           {tab === 'me' ? (user && session ? (favoritesOpen ? <FavoritesPage
             key={user.id}
             token={session.access_token}
