@@ -29,7 +29,7 @@ public class PlanningService {
 	private static final Set<String> SCOPE_MODES = Set.of("normal", "category", "selected");
 	private static final Pattern WEATHER_INTENT = Pattern.compile("天气|气温|温度|下雨|下雪|晴天|阴天|风力|刮风");
 	private static final Pattern PLANNING_INTENT = Pattern.compile(
-			"规划|行程|安排|攻略|想去|去玩|旅游|旅行|几天|预算|交通|步行|自驾|高铁|飞机|出发");
+			"规划|行程|安排|攻略|想去|去玩|预算|交通|步行|自驾|高铁|飞机|出发");
 	private static final Pattern CONFIRMATION_INTENT = Pattern.compile("冲突|矛盾|不一致|无法同时|请确认|需要确认");
 
 	private final String url;
@@ -120,7 +120,8 @@ public class PlanningService {
 			for (String field : CONDITION_FIELDS) {
 				Object value = extracted.get(field);
 				if ("days".equals(field) && outOfRangeDays) {
-					value = null;
+					merged.put(field, null);
+					continue;
 				}
 				merged.put(field, value != null ? value : existing.get(field));
 			}

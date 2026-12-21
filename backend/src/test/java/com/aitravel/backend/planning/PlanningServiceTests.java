@@ -125,7 +125,7 @@ class PlanningServiceTests {
 
 			PlanningService outOfRange = new PlanningService(base + "/out-of-range", "test", "test");
 			PlanningService.Response tooLong = outOfRange.respond(
-					"两周", Map.of("destination", "杭州"), Map.of("mode", "normal"));
+					"两周", Map.of("destination", "杭州", "days", 2), Map.of("mode", "normal"));
 			assertNull(tooLong.conditions().get("days"));
 			assertEquals("打算旅行几天？首版支持 1–7 天。", tooLong.reply());
 		} finally {
@@ -151,10 +151,11 @@ class PlanningServiceTests {
 
 			PlanningService weather = new PlanningService(base + "/weather", "test", "test");
 			PlanningService.Response weatherResponse = weather.respond(
-					"杭州未来3天天气怎么样", Map.of("destination", "杭州"), Map.of("mode", "normal"));
+					"杭州未来3天天气适合旅游吗", Map.of("destination", "杭州", "days", 2),
+					Map.of("mode", "normal"));
 			assertEquals("实时天气查询暂不可用，请稍后重试。", weatherResponse.reply());
 			assertEquals("杭州", weatherResponse.conditions().get("destination"));
-			assertNull(weatherResponse.conditions().get("days"));
+			assertEquals(2, weatherResponse.conditions().get("days"));
 
 			PlanningService conflict = new PlanningService(base + "/conflict", "test", "test");
 			PlanningService.Response conflictResponse = conflict.respond("三天", Map.of(
