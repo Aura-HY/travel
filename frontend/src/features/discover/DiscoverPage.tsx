@@ -11,10 +11,12 @@ export function DiscoverPage({
   initialCity = ALL_CITIES,
   onOpenNote,
   likeUpdate = null,
+  onPublish,
 }: {
   initialCity?: string
   onOpenNote?: (id: number) => void
   likeUpdate?: { id: number; likeCount: number } | null
+  onPublish?: () => void
 }) {
   const [locations, setLocations] = useState<NoteLocation[]>([])
   const [city, setCity] = useState(initialCity)
@@ -138,6 +140,10 @@ export function DiscoverPage({
         </div>
         <span className="section-count">{notes.length ? `${notes.length} 篇` : '慢慢看'}</span>
       </div>
+
+      {onPublish ? (
+        <button type="button" className="secondary-button publish-entry" onClick={onPublish}>发布笔记</button>
+      ) : null}
 
       <div className="filter-dock">
         <div className="city-chips" role="group" aria-label="按地点筛选">

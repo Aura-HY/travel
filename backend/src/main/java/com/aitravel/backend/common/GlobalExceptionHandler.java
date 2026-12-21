@@ -60,4 +60,9 @@ public class GlobalExceptionHandler {
 		return ResponseEntity.status(HttpStatus.NOT_FOUND)
 			.body(ApiError.of("HISTORY_NOT_FOUND", exception.getMessage()));
 	}
+
+	@ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+	ResponseEntity<ApiError> handleUploadTooLarge(org.springframework.web.multipart.MaxUploadSizeExceededException exception) {
+		return ResponseEntity.badRequest().body(ApiError.of("UPLOAD_TOO_LARGE", "图片大小不能超过 5MB"));
+	}
 }

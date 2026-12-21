@@ -154,6 +154,28 @@
 .history-actions { display: flex; gap: 8px; }
 .history-actions .primary-button, .history-actions .secondary-button { min-height: 44px; }
 
+/* ---- 发布笔记 / 我的发布 ---- */
+.publish-entry { min-height: 44px; margin: 0 0 12px; }
+.publish-page h1, .my-published-page h1 { margin: 6px 0 16px; }
+.publish-form { display: grid; gap: 14px; }
+.publish-form textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--color-line); border-radius: 14px; font: inherit; resize: vertical; }
+.publish-images { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--color-line); border-radius: 16px; background: var(--color-surface); }
+.publish-images-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.publish-images-head .secondary-button { min-height: 40px; }
+.publish-image-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.publish-image-item { display: grid; grid-template-columns: 72px 1fr; gap: 10px; align-items: center; padding: 8px; border-radius: 14px; background: var(--color-sky-soft); }
+.publish-image-item img { width: 72px; height: 72px; object-fit: cover; border-radius: 12px; }
+.publish-image-meta { display: grid; gap: 4px; min-width: 0; font-size: .82rem; }
+.publish-image-meta small { overflow-wrap: anywhere; color: var(--color-muted); }
+.publish-progress { height: 6px; border-radius: 999px; background: var(--color-surface); overflow: hidden; }
+.publish-progress span { display: block; height: 100%; background: var(--color-grass); }
+.publish-done { color: #5c8a2e; }
+.publish-image-actions { display: flex; gap: 8px; }
+.my-note-card { grid-template-columns: 96px 1fr; align-items: start; }
+.my-note-cover { width: 96px; height: 96px; object-fit: cover; border-radius: 14px; }
+.my-note-card .trip-card-actions { grid-column: 1 / -1; }
+.my-note-card .trip-card-main h2 { font-size: .96rem; overflow-wrap: anywhere; }
+
 * {
   box-sizing: border-box;
 }

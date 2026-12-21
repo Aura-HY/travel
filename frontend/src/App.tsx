@@ -15,6 +15,8 @@ import { PlanningChat } from './features/planning/PlanningChat'
 import { TripListPage } from './features/trips/TripListPage'
 import { TripDetailPage } from './features/trips/TripDetailPage'
 import { HistoryPage } from './features/history/HistoryPage'
+import { PublishPage } from './features/publish/PublishPage'
+import { MyPublishedPage } from './features/publish/MyPublishedPage'
 
 type Tab = 'home' | 'discover' | 'ai' | 'me'
 
@@ -145,10 +147,11 @@ function AiPlaceholder({ token, scope, onApply, active, onOpenNote, favoriteRevi
   )
 }
 
-function MePage({ onOpenFavorites, onOpenTrips, onOpenHistory }: {
+function MePage({ onOpenFavorites, onOpenTrips, onOpenHistory, onOpenPublished }: {
   onOpenFavorites: () => void
   onOpenTrips: () => void
   onOpenHistory: () => void
+  onOpenPublished: () => void
 }) {
   const { user, profile, loading, signOut, saveNickname } = useAuth()
   const [nickname, setNickname] = useState(profile?.nickname ?? '')
@@ -217,10 +220,10 @@ function MePage({ onOpenFavorites, onOpenTrips, onOpenHistory }: {
           <span>我的收藏</span>
           <small>旅行灵感知识库 ›</small>
         </button>
-        <div className="menu-row">
+        <button type="button" className="menu-row history-menu-entry" onClick={onOpenPublished}>
           <span>我的发布</span>
-          <small>还没有发布</small>
-        </div>
+          <small>查看与撤回 ›</small>
+        </button>
       </div>
 
       <button type="button" className="secondary-button full-width" onClick={() => void signOut()}>
@@ -249,6 +252,10 @@ function TravelShell() {
   const [openTripId, setOpenTripId] = useState<number | null>(null)
   const [tripsOpen, setTripsOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [publishedOpen, setPublishedOpen] = useState(false)
+  const [publishOpen, setPublishOpen] = useState(false)
+  const [pendingPublish, setPendingPublish] = useState(false)
+  const [discoverRevision, setDiscoverRevision] = useState(0)
   const [planningSessionId, setPlanningSessionId] = useState<number | null>(null)
   const [planningSessionKey, setPlanningSessionKey] = useState(0)
   const [tripRevision, setTripRevision] = useState(0)
@@ -257,6 +264,7 @@ function TravelShell() {
   const favoritesOpen = userId !== null && favoriteOwnerId === userId
 
   if (previousUserId !== userId) {
+    const resumePublish = Boolean(userId && pendingPublish)
     setPreviousUserId(userId)
     setShowAuth(false)
     setFavoriteOwnerId(null)
@@ -264,13 +272,20 @@ function TravelShell() {
     setTripsOpen(false)
     setOpenTripId(null)
     setHistoryOpen(false)
+    setPublishedOpen(false)
+    setPublishOpen(resumePublish)
+    setPendingPublish(false)
     setPlanningSessionId(null)
     setPlanningSessionKey((value) => value + 1)
     if (openedFromFavorites) {
       setOpenNoteId(null)
       setOpenedFromFavorites(false)
     }
-    if (openNoteId === null || openedFromFavorites) setTab(user ? 'home' : 'discover')
+    if (resumePublish) {
+      setTab('discover')
+    } else if (openNoteId === null || openedFromFavorites) {
+      setTab(user ? 'home' : 'discover')
+    }
   }
 
   const authVisible = !user && (showAuth || authRequested)
@@ -310,6 +325,7 @@ function TravelShell() {
   }
 
   const closeAuth = () => {
+    setPendingPublish(false)
     setShowAuth(false)
     clearAuthRequest()
   }
@@ -322,7 +338,33 @@ function TravelShell() {
 
   const changeTab = (next: Tab) => {
     setFavoriteOwnerId(null)
+    setPublishedOpen(false)
     setTab(next)
+  }
+
+  const openPublish = () => {
+    if (!user) {
+      setPendingPublish(true)
+      openAuth()
+      return
+    }
+    setPublishOpen(true)
+    window.scrollTo(0, 0)
+  }
+
+  const handlePublished = (noteId: number) => {
+    setPublishOpen(false)
+    setDiscoverRevision((value) => value + 1)
+    openNote(noteId)
+  }
+
+  const openPublished = () => {
+    if (!userId) return
+    setFavoriteOwnerId(null)
+    setTripsOpen(false)
+    setHistoryOpen(false)
+    setPublishedOpen(true)
+    window.scrollTo(0, 0)
   }
 
   const openFavorites = () => {
@@ -330,6 +372,7 @@ function TravelShell() {
     setFavoriteOwnerId(userId)
     setTripsOpen(false)
     setHistoryOpen(false)
+    setPublishedOpen(false)
     window.scrollTo(0, 0)
   }
 
@@ -337,6 +380,7 @@ function TravelShell() {
     if (!userId) return
     setFavoriteOwnerId(null)
     setHistoryOpen(false)
+    setPublishedOpen(false)
     setTripsOpen(true)
     window.scrollTo(0, 0)
   }
@@ -345,6 +389,7 @@ function TravelShell() {
     if (!userId) return
     setFavoriteOwnerId(null)
     setTripsOpen(false)
+    setPublishedOpen(false)
     setHistoryOpen(true)
     window.scrollTo(0, 0)
   }
@@ -402,11 +447,11 @@ function TravelShell() {
 
   return (
     <>
-      <main className="app-shell" hidden={authVisible || openNoteId !== null || openTripId !== null}>
+      <main className="app-shell" hidden={authVisible || publishOpen || openNoteId !== null || openTripId !== null}>
         <BrandBar guest={!user} onLogin={openAuth} />
         <div className="app-content">
           {tab === 'discover' ? (
-            <DiscoverPage initialCity={discoverCity} onOpenNote={openNote} likeUpdate={likeUpdate} />
+            <DiscoverPage key={discoverRevision} initialCity={discoverCity} onOpenNote={openNote} likeUpdate={likeUpdate} onPublish={openPublish} />
           ) : null}
           {tab === 'home' ? (user ? <HomePage onOpenTab={changeTab} onOpenDiscover={openDiscover} /> : (
             <LoginPrompt message="登录后可以管理你的旅程和旅行记录。" onLogin={openAuth} />
@@ -426,6 +471,12 @@ function TravelShell() {
             refreshVersion={tripRevision}
             onBack={closeTrips}
             onOpenTrip={openTrip}
+          /> : publishedOpen ? <MyPublishedPage
+            key={user.id}
+            token={session.access_token}
+            onBack={() => setPublishedOpen(false)}
+            onOpenNote={openNote}
+            onChanged={() => setDiscoverRevision((value) => value + 1)}
           /> : favoritesOpen ? <FavoritesPage
             key={user.id}
             token={session.access_token}
@@ -435,7 +486,7 @@ function TravelShell() {
             onDiscover={() => openDiscover()}
             onUseCategory={useCategory}
             onCategories={syncPlanningCategory}
-          /> : <MePage key={user.id} onOpenFavorites={openFavorites} onOpenTrips={openTrips} onOpenHistory={openHistory} />) : (
+          /> : <MePage key={user.id} onOpenFavorites={openFavorites} onOpenTrips={openTrips} onOpenHistory={openHistory} onOpenPublished={openPublished} />) : (
             <LoginPrompt message="登录后查看收藏、发布和旅行偏好。" onLogin={openAuth} />
           )) : null}
         </div>
@@ -448,6 +499,9 @@ function TravelShell() {
           </button>
           <AuthPage />
         </main>
+      ) : publishOpen && session ? (
+        <PublishPage key={user?.id ?? 'guest'} token={session.access_token}
+          onBack={() => setPublishOpen(false)} onPublished={handlePublished} />
       ) : openNoteId !== null ? (
         <NoteDetailPage
           key={`${openNoteId}:${userId ?? 'guest'}`}

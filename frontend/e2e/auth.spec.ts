@@ -436,4 +436,46 @@ test.describe('认证页面（移动端视口）', () => {
     await page.getByRole('button', { name: 'AI规划' }).click()
     await expect(page.locator('.favorite-planning-scope')).toHaveCount(0)
   })
+
+  test('游客点击发布跳登录，发布笔记后可查看并撤回', async ({ page }) => {
+    test.skip(process.env.AITRAVEL_E2E_LOCAL_WRITES !== '1' || !process.env.AITRAVEL_E2E_PORT ||
+      !/^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.VITE_API_PROXY_TARGET ?? ''),
+      '需要显式启用隔离本地后端的数据库写操作测试')
+    test.setTimeout(90_000)
+    const email = `e2e-publish-${Date.now()}@example.com`
+    await signUpAndVerify(email, PASSWORD)
+
+    await page.goto('/')
+    await expect(page.getByRole('heading', { name: '发现' })).toBeVisible()
+    await page.getByRole('button', { name: '发布笔记' }).click()
+    await expect(page.getByRole('heading', { name: '欢迎回来' })).toBeVisible()
+    await page.getByLabel('邮箱').fill(email)
+    await page.getByLabel('密码', { exact: true }).fill(PASSWORD)
+    await page.getByRole('button', { name: '登录', exact: true }).click()
+    await expect(page.getByRole('heading', { name: '发布旅行笔记' })).toBeVisible({ timeout: 15_000 })
+
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2nGQAAAAASUVORK5CYII=', 'base64')
+    await page.locator('input[type="file"]').setInputFiles({ name: 'cover.png', mimeType: 'image/png', buffer: png })
+    await expect(page.getByText('已上传')).toBeVisible({ timeout: 15_000 })
+    await page.getByLabel('城市').fill('杭州')
+    await page.getByLabel('标题').fill('周末西湖慢走')
+    await page.getByLabel('正文').fill('清晨从断桥走到苏堤，人少安静。')
+    await page.getByLabel(/标签/).fill('西湖, 散步')
+    await page.getByRole('button', { name: '发布笔记' }).click()
+    await expect(page.getByRole('heading', { name: '周末西湖慢走', level: 1 })).toBeVisible({ timeout: 15_000 })
+
+    await page.getByRole('button', { name: '← 返回' }).click()
+    await page.getByRole('button', { name: '我的', exact: true }).click()
+    await page.getByRole('button', { name: /我的发布/ }).click()
+    await expect(page.getByRole('heading', { name: '我的发布' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '周末西湖慢走' })).toBeVisible()
+    page.once('dialog', (dialog) => dialog.accept())
+    await page.getByRole('button', { name: '撤回' }).click()
+    await expect(page.getByRole('heading', { name: '还没有发布的笔记' })).toBeVisible()
+
+    await page.getByRole('button', { name: '发现', exact: true }).click()
+    await page.getByLabel('搜索旅行笔记').fill('周末西湖慢走')
+    await page.getByRole('button', { name: '搜索' }).click()
+    await expect(page.getByRole('heading', { name: '没有匹配的笔记' })).toBeVisible()
+  })
 })

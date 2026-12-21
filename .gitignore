@@ -13,3 +13,4 @@ loop-logs/
 Thumbs.db
 .idea/
 .vscode/
+backend/data/

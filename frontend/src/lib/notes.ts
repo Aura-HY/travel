@@ -1,4 +1,4 @@
-import { apiFetch } from './api'
+import { API_BASE, ApiRequestError, apiFetch } from './api'
 
 export interface NoteSummary {
   id: number
@@ -112,4 +112,66 @@ export async function deleteNoteComment(id: number, accessToken: string): Promis
 
 export async function fetchLocations(): Promise<NoteLocation[]> {
   return apiFetch<NoteLocation[]>('/notes/locations', null)
+}
+
+export interface PublishNoteInput {
+  city: string
+  title: string
+  content: string
+  tags: string[]
+  images: string[]
+}
+
+export interface MyNote {
+  id: number
+  title: string
+  city: string | null
+  createdAt: string
+  coverImageUrl: string | null
+}
+
+export function uploadImage(
+  file: File,
+  token: string,
+  onProgress?: (percent: number) => void,
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', `${API_BASE}/uploads/images`)
+    xhr.setRequestHeader('Authorization', `Bearer ${token}`)
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) {
+        onProgress?.(Math.round((event.loaded / event.total) * 100))
+      }
+    }
+    xhr.onerror = () => reject(new Error('图片上传失败，请重试'))
+    xhr.onload = () => {
+      let data: { url?: string; code?: string; message?: string } = {}
+      try {
+        data = JSON.parse(xhr.responseText) as typeof data
+      } catch {
+        // 使用默认错误提示。
+      }
+      if (xhr.status >= 200 && xhr.status < 300 && data.url) {
+        resolve(data.url)
+      } else {
+        reject(new ApiRequestError(xhr.status, data.code ?? 'UPLOAD_FAILED', data.message ?? '图片上传失败，请重试'))
+      }
+    }
+    const form = new FormData()
+    form.append('file', file)
+    xhr.send(form)
+  })
+}
+
+export function publishNote(token: string, input: PublishNoteInput): Promise<NoteDetail> {
+  return apiFetch<NoteDetail>('/my/notes', token, { method: 'POST', body: input })
+}
+
+export function fetchMyNotes(token: string): Promise<MyNote[]> {
+  return apiFetch<MyNote[]>('/my/notes', token)
+}
+
+export function withdrawNote(token: string, id: number): Promise<void> {
+  return apiFetch<void>(`/my/notes/${id}/withdraw`, token, { method: 'POST' })
 }

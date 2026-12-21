@@ -5,7 +5,7 @@ export interface MeProfile {
   createdAt: string
 }
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api'
+export const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api'
 
 export class ApiRequestError extends Error {
   readonly status: number

@@ -54,6 +54,7 @@ public class SecurityConfig {
 			.authorizeHttpRequests(auth -> auth
 				.requestMatchers("/actuator/health", "/api/health").permitAll()
 				.requestMatchers(HttpMethod.GET, "/api/notes/**").permitAll()
+				.requestMatchers(HttpMethod.GET, "/api/uploads/**").permitAll()
 				.anyRequest().authenticated())
 			.oauth2ResourceServer(resource -> resource.jwt(Customizer.withDefaults()))
 			.exceptionHandling(exception -> exception.authenticationEntryPoint((request, response, authException) -> {
