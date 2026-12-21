@@ -107,7 +107,8 @@ public class PlanningService {
 		boolean favoriteScope = !"normal".equals(scope.get("mode"));
 		boolean weatherOnly = WEATHER_INTENT.matcher(text).find() && !PLANNING_INTENT.matcher(text).find();
 		if (weatherOnly) {
-			return messageResponse("实时天气查询暂不可用，建议出行前查看天气应用，并据此调整室内外安排。", existing);
+			return messageResponse("实时天气查询暂不可用，建议出行前查看天气应用，并据此调整室内外安排。",
+					existing, resolved.notice());
 		}
 		boolean explicitPlan = PLANNING_REQUEST.matcher(text).find();
 		if (favoriteScope && QUESTION_INTENT.matcher(text).find() && !explicitPlan) {
@@ -149,22 +150,22 @@ public class PlanningService {
 			boolean needsConfirmation = confirmNode.isBoolean() && confirmNode.asBoolean();
 			Map<String, Object> merged = mergeConditions(existing, extracted, outOfRangeDays);
 			if (needsConfirmation || CONFIRMATION_INTENT.matcher(modelReply).find()) {
-				return messageResponse(modelReply, merged);
+				return messageResponse(modelReply, merged, resolved.notice());
 			}
 			boolean complete = requiredConditionsComplete(merged);
 			if (!favoriteScope) {
 				if (!complete) {
-					return messageResponse(nextQuestion(merged), merged);
+					return messageResponse(nextQuestion(merged), merged, resolved.notice());
 				}
 				JsonNode generated = callChat(planPrompt(merged, false),
 						planRequestPayload(text, merged, List.of()));
 				return readPlanResponse(generated, merged, List.of(), false, null, authUid, scope);
 			}
 			if (!complete && explicitPlan) {
-				return messageResponse(nextQuestion(merged), merged);
+				return messageResponse(nextQuestion(merged), merged, resolved.notice());
 			}
 			boolean questionMode = QUESTION_INTENT.matcher(text).find();
-			boolean planMode = complete && !questionMode;
+			boolean planMode = complete && (!questionMode || explicitPlan);
 			List<PlanningSourceResolver.NoteMaterial> candidates = matchNotes(
 					resolved.notes(), merged, text, planMode);
 			if (candidates.isEmpty()) {
@@ -280,13 +281,17 @@ public class PlanningService {
 		String reply = requiredText(result.path("reply"), 1000);
 		Map<Long, PlanningSourceResolver.NoteMaterial> allowed = byId(candidates);
 		IdSelection selection = readIds(result.path("citedNoteIds"), allowed.keySet());
-		List<Source> sources = revalidateSources(authUid, scope, toSources(selection.ids(), allowed));
+		SourceRevalidation revalidation = revalidateSources(authUid, scope, toSources(selection.ids(), allowed));
+		List<Source> sources = revalidation.sources();
 		String notice = scopeNotice;
 		if (selection.dropped()) {
 			notice = appendNotice(notice, "模型引用了不在当前资料范围的笔记，已忽略。");
 		}
-		if (sources.stream().anyMatch(source -> !source.available())) {
+		if (revalidation.withdrawn()) {
 			notice = appendNotice(notice, "部分引用的笔记在生成过程中已不可用，请重试。");
+		}
+		if (revalidation.scopeChanged()) {
+			notice = appendNotice(notice, "资料范围在生成过程中发生变化，下一轮将按最新范围匹配。");
 		}
 		if (sources.isEmpty()) {
 			notice = appendNotice(notice, "所选资料未直接支持本轮回答，以下内容为通用补充建议。");
@@ -368,7 +373,8 @@ public class PlanningService {
 				}
 			}
 		}
-		List<Source> sources = revalidateSources(authUid, scope, toSources(citedIds, allowed));
+		SourceRevalidation revalidation = revalidateSources(authUid, scope, toSources(citedIds, allowed));
+		List<Source> sources = revalidation.sources();
 		List<String> tips = readTips(result.path("tips"));
 		String notice = scopeNotice;
 		if (!favoriteScope) {
@@ -377,8 +383,11 @@ public class PlanningService {
 		if (dropped) {
 			notice = appendNotice(notice, "模型引用了不在当前资料范围的笔记，已忽略并标为补充建议。");
 		}
-		if (sources.stream().anyMatch(source -> !source.available())) {
+		if (revalidation.withdrawn()) {
 			notice = appendNotice(notice, "部分引用的笔记在生成过程中已不可用，请重试。");
+		}
+		if (revalidation.scopeChanged()) {
+			notice = appendNotice(notice, "资料范围在生成过程中发生变化，下一轮将按最新范围匹配。");
 		}
 		if (favoriteScope && sources.isEmpty()) {
 			notice = appendNotice(notice, "本轮未直接引用所选资料，以下为通用补充建议。");
@@ -395,8 +404,8 @@ public class PlanningService {
 						new Option("switch_normal", "切换普通规划")));
 	}
 
-	private Response messageResponse(String reply, Map<String, Object> conditions) {
-		return new Response(reply, conditions, "message", List.of(), null, List.of(), null, List.of());
+	private Response messageResponse(String reply, Map<String, Object> conditions, String scopeNotice) {
+		return new Response(reply, conditions, "message", List.of(), null, List.of(), scopeNotice, List.of());
 	}
 
 	private static Map<String, Object> mergeConditions(Map<String, Object> existing,
@@ -511,7 +520,7 @@ public class PlanningService {
 		String normalizedMessage = normalizeForMatch(message);
 		String matched = null;
 		for (PlanningSourceResolver.NoteMaterial note : notes) {
-			String city = normalizeForMatch(note.city());
+			String city = normalizeForMatch(normalizePlace(note.city()));
 			if (!city.isEmpty() && normalizedMessage.contains(city)
 					&& (matched == null || city.length() > matched.length())) {
 				matched = normalizePlace(note.city());
@@ -546,31 +555,47 @@ public class PlanningService {
 		return result;
 	}
 
-	private List<Source> revalidateSources(UUID authUid, Map<String, Object> scope, List<Source> sources) {
+	private SourceRevalidation revalidateSources(UUID authUid, Map<String, Object> scope, List<Source> sources) {
 		if (sources.isEmpty() || authUid == null) {
-			return sources;
+			return new SourceRevalidation(sources, false, false);
 		}
+		List<Long> ids = sources.stream().map(Source::noteId).toList();
+		Set<Long> published;
 		try {
-			PlanningSourceResolver.ResolvedScope current = sourceResolver.resolve(authUid, scope);
-			if (current == null) {
-				return sources;
-			}
-			Set<Long> available = new HashSet<>();
-			if (!current.unavailable()) {
-				for (PlanningSourceResolver.NoteMaterial note : current.notes()) {
-					available.add(note.id());
-				}
-			}
-			List<Source> checked = new ArrayList<>();
-			for (Source source : sources) {
-				checked.add(new Source(source.noteId(), source.title(), source.city(),
-						available.contains(source.noteId())));
-			}
-			return checked;
+			published = sourceResolver.publiclyAvailable(ids);
 		}
 		catch (Exception exception) {
-			return sources;
+			return new SourceRevalidation(sources, false, false);
 		}
+		Set<Long> inScope = new HashSet<>();
+		try {
+			PlanningSourceResolver.ResolvedScope current = sourceResolver.resolve(authUid, scope);
+			if (current != null && !current.unavailable()) {
+				for (PlanningSourceResolver.NoteMaterial note : current.notes()) {
+					inScope.add(note.id());
+				}
+			}
+			else if (current == null) {
+				inScope.addAll(ids);
+			}
+		}
+		catch (Exception exception) {
+			inScope.addAll(ids);
+		}
+		boolean withdrawn = false;
+		boolean scopeChanged = false;
+		List<Source> checked = new ArrayList<>();
+		for (Source source : sources) {
+			boolean available = published.contains(source.noteId());
+			checked.add(new Source(source.noteId(), source.title(), source.city(), available));
+			if (!available) {
+				withdrawn = true;
+			}
+			else if (!inScope.contains(source.noteId())) {
+				scopeChanged = true;
+			}
+		}
+		return new SourceRevalidation(checked, withdrawn, scopeChanged);
 	}
 
 	private static List<Source> toSources(Set<Long> ids,
@@ -860,6 +885,9 @@ public class PlanningService {
 	}
 
 	private record IdSelection(Set<Long> ids, boolean dropped) {
+	}
+
+	private record SourceRevalidation(List<Source> sources, boolean withdrawn, boolean scopeChanged) {
 	}
 
 	public record Source(Long noteId, String title, String city, boolean available) {

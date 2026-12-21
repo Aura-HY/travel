@@ -67,6 +67,7 @@ class FavoritePlanningSourceResolverTests {
 		assertTrue(resolver.resolve(authA, Map.of("mode", "selected", "ids", List.of(4))).unavailable());
 		assertTrue(resolver.resolve(authA,
 				Map.of("mode", "category", "id", categoryB, "name", "苏州周末")).unavailable());
+		assertEquals(java.util.Set.of(1L, 2L), resolver.publiclyAvailable(List.of(1L, 2L, 999999L)));
 
 		jdbcTemplate.update("update public.note_favorites set category_id = null where user_id = ? and category_id = ?",
 				userA.id(), categoryA);

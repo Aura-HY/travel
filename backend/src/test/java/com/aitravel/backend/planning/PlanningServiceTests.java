@@ -318,6 +318,51 @@ class PlanningServiceTests {
 	}
 
 	@Test
+	void favoriteExplicitPlanQuestionGeneratesItineraryWithCandidateFallback() throws Exception {
+		HttpServer server = server();
+		AtomicInteger calls = new AtomicInteger();
+		List<String> responses = List.of(
+				inner("已记录", conditions("杭州", 2, "步行和公共交通", null)),
+				plan("杭州两天慢游", """
+						[{"day":1,"items":[{"title":"西湖清晨","detail":"从断桥出发","noteId":1}]},
+						 {"day":2,"items":[{"title":"自由安排","detail":"慢慢逛","noteId":null}]}]
+						""", "出发前核验开放时间与票价。"),
+				inner("已记录", conditions(null, 2, "步行", null)),
+				plan("杭州两天调整", """
+						[{"day":1,"items":[{"title":"西湖清晨","detail":"从断桥出发","noteId":1}]},
+						 {"day":2,"items":[{"title":"自由安排","detail":"慢慢逛","noteId":null}]}]
+						""", "出发前核验开放时间与票价。"));
+		try {
+			server.createContext("/explicit-plan", exchange -> {
+				exchange.getRequestBody().readAllBytes();
+				respond(exchange, 200, responses.get(calls.getAndIncrement()));
+			});
+			server.start();
+			PlanningSourceResolver resolver = (authUid, scope) -> PlanningSourceResolver.ResolvedScope.available(
+					List.of(westsLakeNote()), null);
+			PlanningService service = new PlanningService(
+					"http://127.0.0.1:" + server.getAddress().getPort() + "/explicit-plan",
+					"test", "test", resolver);
+
+			PlanningService.Response first = service.respond(AUTH_UID,
+					"杭州两天怎么安排，步行和公共交通", Map.of(),
+					Map.of("mode", "selected", "ids", List.of(1)));
+			assertEquals("itinerary", first.kind());
+			assertEquals(2, first.plan().dayPlans().size());
+			assertEquals(List.of(1L), first.sources().stream().map(PlanningService.Source::noteId).toList());
+
+			PlanningService.Response second = service.respond(AUTH_UID,
+					"两天怎么安排，步行", Map.of("destination", "杭州", "days", 2),
+					Map.of("mode", "selected", "ids", List.of(1)));
+			assertEquals("itinerary", second.kind());
+			assertEquals(2, second.plan().dayPlans().size());
+			assertEquals(4, calls.get());
+		} finally {
+			server.stop(0);
+		}
+	}
+
+	@Test
 	void favoriteQuestionWithoutMatchingMaterialReturnsThreeOptions() throws Exception {
 		HttpServer server = server();
 		AtomicInteger calls = new AtomicInteger();
@@ -408,9 +453,8 @@ class PlanningServiceTests {
 	}
 
 	@Test
-	void favoritePlanMarksSourceUnavailableWhenScopeChangesDuringGeneration() throws Exception {
+	void favoritePlanMarksSourceUnavailableWhenWithdrawnDuringGeneration() throws Exception {
 		HttpServer server = server();
-		AtomicInteger resolverCalls = new AtomicInteger();
 		try {
 			server.createContext("/withdraw-during-plan", statefulPlanHandler(
 					inner("已记录", conditions("杭州", 2, "步行和公共交通", null)),
@@ -419,9 +463,17 @@ class PlanningServiceTests {
 							 {"day":2,"items":[{"title":"自由安排","detail":"慢慢逛","noteId":null}]}]
 							""", "出发前核验开放时间与票价。")));
 			server.start();
-			PlanningSourceResolver resolver = (authUid, scope) -> resolverCalls.incrementAndGet() == 1
-					? PlanningSourceResolver.ResolvedScope.available(List.of(westsLakeNote()), null)
-					: PlanningSourceResolver.ResolvedScope.unavailable("该资料范围已不可用，请重新选择。");
+			PlanningSourceResolver resolver = new PlanningSourceResolver() {
+				@Override
+				public ResolvedScope resolve(java.util.UUID authUid, Map<String, Object> scope) {
+					return ResolvedScope.available(List.of(westsLakeNote()), null);
+				}
+
+				@Override
+				public java.util.Set<Long> publiclyAvailable(java.util.Collection<Long> noteIds) {
+					return java.util.Set.of();
+				}
+			};
 			PlanningService service = new PlanningService(
 					"http://127.0.0.1:" + server.getAddress().getPort() + "/withdraw-during-plan",
 					"test", "test", resolver);
@@ -434,6 +486,42 @@ class PlanningServiceTests {
 			assertEquals(1, response.sources().size());
 			assertTrue(!response.sources().get(0).available());
 			assertTrue(response.notice().contains("生成过程中已不可用"));
+		} finally {
+			server.stop(0);
+		}
+	}
+
+	@Test
+	void favoritePlanKeepsPublicSourceReadableWhenUnfavoritedDuringGeneration() throws Exception {
+		HttpServer server = server();
+		AtomicInteger resolverCalls = new AtomicInteger();
+		try {
+			server.createContext("/unfavorite-during-plan", statefulPlanHandler(
+					inner("已记录", conditions("杭州", 2, "步行和公共交通", null)),
+					plan("杭州两天慢游", """
+							[{"day":1,"items":[{"title":"西湖清晨","detail":"从断桥出发","noteId":1}]},
+							 {"day":2,"items":[{"title":"自由安排","detail":"慢慢逛","noteId":null}]}]
+							""", "出发前核验开放时间与票价。")));
+			server.start();
+			PlanningSourceResolver resolver = new PlanningSourceResolver() {
+				@Override
+				public ResolvedScope resolve(java.util.UUID authUid, Map<String, Object> scope) {
+					return resolverCalls.incrementAndGet() == 1
+							? ResolvedScope.available(List.of(westsLakeNote()), null)
+							: ResolvedScope.unavailable("该资料范围暂无可用笔记，请重新选择。");
+				}
+			};
+			PlanningService service = new PlanningService(
+					"http://127.0.0.1:" + server.getAddress().getPort() + "/unfavorite-during-plan",
+					"test", "test", resolver);
+
+			PlanningService.Response response = service.respond(AUTH_UID,
+					"杭州两天，步行和公共交通", Map.of(),
+					Map.of("mode", "selected", "ids", List.of(1)));
+
+			assertEquals("itinerary", response.kind());
+			assertTrue(response.sources().get(0).available());
+			assertTrue(response.notice().contains("资料范围在生成过程中发生变化"));
 		} finally {
 			server.stop(0);
 		}
@@ -489,7 +577,7 @@ class PlanningServiceTests {
 	}
 
 	private static PlanningSourceResolver.NoteMaterial suzhouNote() {
-		return new PlanningSourceResolver.NoteMaterial(4L, "平江路清晨散步", "苏州",
+		return new PlanningSourceResolver.NoteMaterial(4L, "平江路清晨散步", "苏州市",
 				"早上九点前很安静，河边的评弹声和扫地声比游客更早。沿小桥和旧宅慢慢走。",
 				List.of("平江路", "晨间", "散步"));
 	}

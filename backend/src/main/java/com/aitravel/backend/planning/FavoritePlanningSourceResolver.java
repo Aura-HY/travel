@@ -4,9 +4,12 @@ import com.aitravel.backend.me.ProfileService;
 import java.sql.Array;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -73,6 +76,19 @@ public class FavoritePlanningSourceResolver implements PlanningSourceResolver {
 		}
 		String notice = notes.size() < ids.size() ? "部分手选笔记已不可用，本轮仅使用仍可用的收藏。" : null;
 		return ResolvedScope.available(notes, notice);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public Set<Long> publiclyAvailable(Collection<Long> noteIds) {
+		if (noteIds == null || noteIds.isEmpty()) {
+			return Set.of();
+		}
+		String placeholders = String.join(",", Collections.nCopies(noteIds.size(), "?"));
+		List<Long> ids = jdbcTemplate.query(
+				"select id from public.travel_note where status = 'published' and id in (" + placeholders + ")",
+				(rs, rowNum) -> rs.getLong("id"), noteIds.toArray());
+		return new HashSet<>(ids);
 	}
 
 	private boolean categoryExists(long userId, long categoryId) {

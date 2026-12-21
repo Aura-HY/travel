@@ -210,6 +210,31 @@ describe('AI 规划对话', () => {
     expect(onOpenNote).not.toHaveBeenCalled()
   })
 
+  it('点击引用时详情返回 404 会标记原文已不可用且不跳转', async () => {
+    api.apiFetch
+      .mockResolvedValueOnce({
+        reply: '从断桥出发。',
+        conditions: emptyConditions,
+        kind: 'answer',
+        sources: [{ noteId: 1, title: '西湖清晨，从断桥走到苏堤', city: '杭州', available: true }],
+        plan: null,
+        tips: [],
+        notice: null,
+        options: [],
+      })
+      .mockRejectedValueOnce(new ApiRequestError(404, 'NOTE_NOT_FOUND', '该笔记已不可用'))
+    const onOpenNote = vi.fn()
+    render(<PlanningChat token="test-token" scope={{ mode: 'selected', ids: [1] }} onOpenNote={onOpenNote} />)
+
+    fireEvent.change(screen.getByLabelText('旅行需求'), { target: { value: '西湖清晨从哪段开始走' } })
+    fireEvent.click(screen.getByRole('button', { name: '发送' }))
+    expect(await screen.findByText('从断桥出发。')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '西湖清晨，从断桥走到苏堤' }))
+    expect(await screen.findByText('原文已不可用')).toBeInTheDocument()
+    expect(onOpenNote).not.toHaveBeenCalled()
+  })
+
   it('资料范围失效时保留输入并提供重选或切换普通规划入口', async () => {
     api.apiFetch.mockRejectedValue(
       new ApiRequestError(409, 'SCOPE_UNAVAILABLE', '所选资料范围中的笔记均不可用，请重新选择或切换普通规划。'),
