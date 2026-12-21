@@ -478,4 +478,131 @@ test.describe('认证页面（移动端视口）', () => {
     await page.getByRole('button', { name: '搜索' }).click()
     await expect(page.getByRole('heading', { name: '没有匹配的笔记' })).toBeVisible()
   })
+
+  test('记账、清单、随途记与行程回顾闭环', async ({ page }) => {
+    test.skip(process.env.AITRAVEL_E2E_LOCAL_WRITES !== '1' || !process.env.AITRAVEL_E2E_PORT ||
+      !/^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.VITE_API_PROXY_TARGET ?? ''),
+      '需要显式启用隔离本地后端的数据库写操作测试')
+    test.setTimeout(150_000)
+    const email = `e2e-journey-${Date.now()}@example.com`
+    await signUpAndVerify(email, PASSWORD)
+    await page.goto('/')
+    await page.getByRole('button', { name: '登录 / 注册' }).click()
+    await page.getByLabel('邮箱').fill(email)
+    await page.getByLabel('密码', { exact: true }).fill(PASSWORD)
+    await page.getByRole('button', { name: '登录', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'AI规划' })).toBeVisible({ timeout: 15_000 })
+
+    await page.getByRole('button', { name: 'AI规划' }).click()
+    await page.getByLabel('旅行需求').fill('杭州两天')
+    await page.route('**/api/planning/messages', async (route) => {
+      await route.fulfill({
+        status: 200,
+        json: {
+          reply: '杭州两天慢游',
+          conditions: { destination: '杭州', days: 2, transport: '步行和公共交通', date: null, budget: null, interests: null },
+          kind: 'itinerary',
+          sources: [],
+          plan: {
+            destination: '杭州',
+            days: 2,
+            transport: '步行和公共交通',
+            dayPlans: [
+              { day: 1, items: [{ title: '西湖清晨', detail: '从断桥出发', noteId: null }] },
+              { day: 2, items: [{ title: '灵隐寺', detail: '慢慢逛', noteId: null }] },
+            ],
+          },
+          tips: ['出发前请核验开放时间与票价。'],
+          notice: null,
+          options: [],
+        },
+      })
+    }, { times: 1 })
+    await page.getByRole('button', { name: '发送', exact: true }).click()
+    await expect(page.getByText('杭州两天慢游')).toBeVisible()
+    await page.getByRole('button', { name: '保存行程' }).click()
+    await expect(page.getByRole('heading', { name: '杭州 2 天行程' })).toBeVisible({ timeout: 15_000 })
+
+    await page.getByRole('button', { name: '去记账' }).click()
+    await expect(page.getByRole('heading', { name: '旅行账本' })).toBeVisible()
+    await page.getByLabel('一句话记账').fill('午饭 58，打车 20')
+    await page.getByRole('button', { name: '识别并记账' }).click()
+    await expect(page.locator('.ledger-entries')).toContainText('午饭')
+    await expect(page.locator('.ledger-entries')).toContainText('打车')
+    await expect(page.locator('.ledger-stats')).toContainText('¥78.00')
+    await page.getByLabel('设置预算（元）').fill('80')
+    await page.getByRole('button', { name: '保存预算' }).click()
+    await expect(page.getByText('花费已达到预算的 80%，请留意后续支出。')).toBeVisible()
+    await page.getByRole('button', { name: '← 返回行程' }).click()
+
+    await page.getByRole('button', { name: '行李清单' }).click()
+    await expect(page.getByRole('heading', { name: '行李清单' })).toBeVisible()
+    await page.getByRole('button', { name: '按当前勾选重新生成' }).click()
+    await expect(page.getByText(/已打包 0\//)).toBeVisible()
+    await page.locator('.checklist-group input[type="checkbox"]').first().click()
+    await expect(page.getByText(/已打包 1\//)).toBeVisible()
+    await page.getByLabel('物品名称').fill('折叠伞')
+    await page.getByLabel('物品数量').fill('2')
+    await page.getByRole('button', { name: '添加', exact: true }).click()
+    await expect(page.getByText('折叠伞 ×2')).toBeVisible()
+    const umbrellaRow = page.locator('.checklist-group li').filter({ hasText: '折叠伞' })
+    await umbrellaRow.getByRole('button', { name: '编辑' }).click()
+    await page.getByLabel('编辑物品名称').fill('便携折叠伞')
+    await page.locator('.checklist-edit').getByRole('button', { name: '保存', exact: true }).click()
+    await expect(page.getByText('便携折叠伞 ×2')).toBeVisible()
+    await page.getByRole('button', { name: '← 返回行程' }).click()
+
+    await page.getByRole('button', { name: '随途记' }).click()
+    await expect(page.getByRole('heading', { name: '随途记' })).toBeVisible()
+    await page.getByLabel('随途记内容').fill('西湖边散步，风很舒服')
+    await page.getByPlaceholder('例如：杭州').fill('杭州')
+    await page.getByLabel('随途记类型').selectOption('景点')
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2nGQAAAAASUVORK5CYII=', 'base64')
+    await page.locator('input[aria-label="选择随途记图片"]').setInputFiles({ name: 'westlake.png', mimeType: 'image/png', buffer: png })
+    await expect(page.getByText('已上传')).toBeVisible({ timeout: 15_000 })
+    await page.getByRole('button', { name: '发布随途记' }).click()
+    await expect(page.getByText('西湖边散步，风很舒服')).toBeVisible()
+    const journalImage = page.locator('img[alt="随途记图片"]').first()
+    await expect(journalImage).toBeVisible()
+    await expect.poll(() => journalImage.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true)
+    await page.getByRole('button', { name: '编辑', exact: true }).click()
+    await expect(page.getByRole('button', { name: '保存修改' })).toBeVisible()
+    await page.getByLabel('随途记内容').fill('西湖边散步，风很舒服，傍晚看了日落')
+    await page.getByRole('button', { name: '保存修改' }).click()
+    await expect(page.getByText('西湖边散步，风很舒服，傍晚看了日落')).toBeVisible()
+    await page.getByLabel('按类型筛选').selectOption('景点')
+    await page.getByRole('button', { name: '筛选' }).click()
+    await expect(page.getByText('西湖边散步，风很舒服')).toBeVisible()
+    await page.getByRole('button', { name: '← 返回行程' }).click()
+
+    await page.getByRole('button', { name: '行程回顾' }).click()
+    await expect(page.getByRole('heading', { name: '行程回顾' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '还没有行程回顾' })).toBeVisible()
+    await page.getByRole('button', { name: '生成行程回顾' }).click()
+    await expect(page.getByRole('heading', { name: '旅途小结' })).toBeVisible({ timeout: 15_000 })
+    const ledgerStat = page.locator('.retro-stat').filter({ hasText: '已确认支出' })
+    await expect(ledgerStat).toContainText('¥78.00')
+    await expect(page.locator('.retro-stat').filter({ hasText: '随途记' })).toContainText('1')
+    const retroText = await page.locator('.retro-content p').innerText()
+    expect(retroText.length).toBeGreaterThanOrEqual(300)
+    expect(retroText.length).toBeLessThanOrEqual(800)
+    await expect(page.locator('.retro-entry-list')).toContainText('西湖边散步，风很舒服')
+    const retroImage = page.locator('.retro-images img').first()
+    await expect(retroImage).toBeVisible()
+    await expect.poll(() => retroImage.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true)
+    await page.screenshot({ path: 'test-results/retro-mobile.png', fullPage: true })
+    await page.getByRole('button', { name: '← 返回行程' }).click()
+
+    await page.getByRole('button', { name: '随途记' }).click()
+    await page.getByLabel('随途记内容').fill('第二天去了灵隐寺')
+    await page.getByRole('button', { name: '发布随途记' }).click()
+    await expect(page.getByText('第二天去了灵隐寺')).toBeVisible()
+    await page.getByRole('button', { name: '← 返回行程' }).click()
+    await page.getByRole('button', { name: '行程回顾' }).click()
+    await expect(page.getByText('账本、清单或随途记有更新，当前回顾可能已过期。')).toBeVisible()
+    page.once('dialog', (dialog) => dialog.accept())
+    await page.getByRole('button', { name: '更新回顾' }).click()
+    await expect(page.getByText('账本、清单或随途记有更新，当前回顾可能已过期。')).toHaveCount(0)
+    await expect(page.locator('.retro-stat').filter({ hasText: '随途记' })).toContainText('2')
+  })
 })

@@ -17,6 +17,10 @@ import { TripDetailPage } from './features/trips/TripDetailPage'
 import { HistoryPage } from './features/history/HistoryPage'
 import { PublishPage } from './features/publish/PublishPage'
 import { MyPublishedPage } from './features/publish/MyPublishedPage'
+import { LedgerPage } from './features/ledger/LedgerPage'
+import { ChecklistPage } from './features/checklist/ChecklistPage'
+import { JournalPage } from './features/journal/JournalPage'
+import { RetroPage } from './features/retro/RetroPage'
 
 type Tab = 'home' | 'discover' | 'ai' | 'me'
 
@@ -250,6 +254,10 @@ function TravelShell() {
   const [openedFromFavorites, setOpenedFromFavorites] = useState(false)
   const [planningScope, setPlanningScope] = useState<PlanningScope>({ mode: 'normal' })
   const [openTripId, setOpenTripId] = useState<number | null>(null)
+  const [ledgerTripId, setLedgerTripId] = useState<number | null>(null)
+  const [checklistTripId, setChecklistTripId] = useState<number | null>(null)
+  const [journalTripId, setJournalTripId] = useState<number | null>(null)
+  const [retroTripId, setRetroTripId] = useState<number | null>(null)
   const [tripsOpen, setTripsOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [publishedOpen, setPublishedOpen] = useState(false)
@@ -271,6 +279,10 @@ function TravelShell() {
     setPlanningScope({ mode: 'normal' })
     setTripsOpen(false)
     setOpenTripId(null)
+    setLedgerTripId(null)
+    setChecklistTripId(null)
+    setJournalTripId(null)
+    setRetroTripId(null)
     setHistoryOpen(false)
     setPublishedOpen(false)
     setPublishOpen(resumePublish)
@@ -427,6 +439,10 @@ function TravelShell() {
 
   const closeTrip = () => {
     restoreTripScroll.current = true
+    setLedgerTripId(null)
+    setChecklistTripId(null)
+    setJournalTripId(null)
+    setRetroTripId(null)
     setOpenTripId(null)
     setTripRevision((version) => version + 1)
   }
@@ -447,7 +463,7 @@ function TravelShell() {
 
   return (
     <>
-      <main className="app-shell" hidden={authVisible || publishOpen || openNoteId !== null || openTripId !== null}>
+      <main className="app-shell" hidden={authVisible || publishOpen || ledgerTripId !== null || checklistTripId !== null || journalTripId !== null || retroTripId !== null || openNoteId !== null || openTripId !== null}>
         <BrandBar guest={!user} onLogin={openAuth} />
         <div className="app-content">
           {tab === 'discover' ? (
@@ -502,6 +518,18 @@ function TravelShell() {
       ) : publishOpen && session ? (
         <PublishPage key={user?.id ?? 'guest'} token={session.access_token}
           onBack={() => setPublishOpen(false)} onPublished={handlePublished} />
+      ) : ledgerTripId !== null && session ? (
+        <LedgerPage token={session.access_token} tripId={ledgerTripId}
+          onBack={() => setLedgerTripId(null)} />
+      ) : checklistTripId !== null && session ? (
+        <ChecklistPage token={session.access_token} tripId={checklistTripId}
+          onBack={() => setChecklistTripId(null)} />
+      ) : journalTripId !== null && session ? (
+        <JournalPage token={session.access_token} tripId={journalTripId}
+          onBack={() => setJournalTripId(null)} />
+      ) : retroTripId !== null && session ? (
+        <RetroPage token={session.access_token} tripId={retroTripId}
+          onBack={() => setRetroTripId(null)} />
       ) : openNoteId !== null ? (
         <NoteDetailPage
           key={`${openNoteId}:${userId ?? 'guest'}`}
@@ -520,6 +548,10 @@ function TravelShell() {
           token={session.access_token}
           onBack={closeTrip}
           onOpenNote={openNote}
+          onOpenLedger={(id) => setLedgerTripId(id)}
+          onOpenChecklist={(id) => setChecklistTripId(id)}
+          onOpenJournal={(id) => setJournalTripId(id)}
+          onOpenRetro={(id) => setRetroTripId(id)}
         />
       ) : null}
     </>

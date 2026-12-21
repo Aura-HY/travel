@@ -31,6 +31,10 @@ runSqlFile("note interactions", "supabase/snippets/20261218_note_interactions.sq
 runSqlFile("favorite categories", "supabase/snippets/20261221_favorite_categories.sql");
 runSqlFile("trips", "supabase/snippets/20261221_trips.sql");
 runSqlFile("history and preferences", "supabase/snippets/20261222_history.sql");
+runSqlFile("ledger", "supabase/snippets/20261223_ledger.sql");
+runSqlFile("checklist", "supabase/snippets/20261223_checklist.sql");
+runSqlFile("journal", "supabase/snippets/20261223_journal.sql");
+runSqlFile("retro", "supabase/snippets/20261223_retro.sql");
 runSqlFile("fixtures", "supabase/local/fixtures.sql");
 
 const check = spawnSync(

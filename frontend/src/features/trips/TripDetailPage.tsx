@@ -2,11 +2,15 @@ import { useEffect, useState } from 'react'
 import { fetchTrip, fetchWeather } from '../../lib/trips'
 import type { TripDetail, TripSource, WeatherResponse } from '../../lib/trips'
 
-export function TripDetailPage({ tripId, token, onBack, onOpenNote }: {
+export function TripDetailPage({ tripId, token, onBack, onOpenNote, onOpenLedger, onOpenChecklist, onOpenJournal, onOpenRetro }: {
   tripId: number
   token: string
   onBack: () => void
   onOpenNote: (noteId: number) => void
+  onOpenLedger?: (tripId: number) => void
+  onOpenChecklist?: (tripId: number) => void
+  onOpenJournal?: (tripId: number) => void
+  onOpenRetro?: (tripId: number) => void
 }) {
   const [trip, setTrip] = useState<TripDetail | null>(null)
   const [day, setDay] = useState(1)
@@ -65,6 +69,14 @@ export function TripDetailPage({ tripId, token, onBack, onOpenNote }: {
           <span>{trip.days} 天</span>
           <span>{trip.transport}</span>
         </div>
+        {onOpenLedger || onOpenChecklist || onOpenJournal || onOpenRetro ? (
+          <div className="trip-head-actions">
+            {onOpenLedger ? <button type="button" className="secondary-button" onClick={() => onOpenLedger(trip.id)}>去记账</button> : null}
+            {onOpenChecklist ? <button type="button" className="secondary-button" onClick={() => onOpenChecklist(trip.id)}>行李清单</button> : null}
+            {onOpenJournal ? <button type="button" className="secondary-button" onClick={() => onOpenJournal(trip.id)}>随途记</button> : null}
+            {onOpenRetro ? <button type="button" className="secondary-button" onClick={() => onOpenRetro(trip.id)}>行程回顾</button> : null}
+          </div>
+        ) : null}
       </section>
 
       <nav className="trip-day-tabs" aria-label="日期">

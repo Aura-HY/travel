@@ -1,11 +1,20 @@
-const IMAGE_PROXY = (import.meta.env.VITE_IMAGE_PROXY as string | undefined)?.trim() || 'https://wsrv.nl/?url='
+import { API_BASE } from './api'
+
+const RAW_IMAGE_PROXY = import.meta.env.VITE_IMAGE_PROXY as string | undefined
+const IMAGE_PROXY = RAW_IMAGE_PROXY === undefined ? 'https://wsrv.nl/?url=' : RAW_IMAGE_PROXY.trim()
 
 /**
- * 云端既有图片是 HuggingFace 外链；当前网络经 wsrv 代理加载。
- * 相对路径/非法 URL 返回 null，由调用方渲染渐变占位。
+ * 云端既有图片是 HuggingFace 外链，经 wsrv 代理加载；
+ * 后端本地图片返回 `/api/uploads/...`，需按 API 源拼成可访问地址。非法 URL 返回 null，由调用方渲染占位。
  */
 export function resolveImageUrl(raw: string | null | undefined): string | null {
   if (!raw) return null
+  if (raw.startsWith('/api/')) {
+    if (/^https?:\/\//i.test(API_BASE)) {
+      return `${new URL(API_BASE).origin}${raw}`
+    }
+    return raw
+  }
   if (raw.startsWith('/')) return null
   try {
     const parsed = new URL(raw)

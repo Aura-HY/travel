@@ -1,0 +1,153 @@
+package com.aitravel.backend.journal;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.aitravel.backend.me.MeResponse;
+import com.aitravel.backend.me.ProfileService;
+import com.aitravel.backend.note.LocalImageStorage;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.transaction.annotation.Transactional;
+
+@SpringBootTest
+@Transactional
+class JournalServiceTests {
+
+	@Autowired
+	private JdbcTemplate jdbcTemplate;
+
+	@Autowired
+	private ProfileService profileService;
+
+	@TempDir
+	Path tempDir;
+
+	private LocalImageStorage storage;
+	private JournalService journalService;
+
+	@BeforeEach
+	void setUp() {
+		storage = new LocalImageStorage(tempDir);
+		journalService = new JournalService(jdbcTemplate, profileService, storage);
+	}
+
+	@Test
+	void createsFiltersAndDeletesEntries() {
+		UUID authUid = UUID.randomUUID();
+		String email = "journal-" + authUid + "@example.com";
+		MeResponse user = profileService.getOrCreate(authUid, email);
+		long tripId = createTrip(user.id());
+		String image = storage.store(new MockMultipartFile("file", "a.png", "image/png", new byte[] { 1 }));
+
+		JournalEntryDto entry = journalService.create(authUid, email, tripId,
+				new CreateJournalRequest("西湖边吃了一碗片儿川", List.of(image), "2026-12-21T08:30:00Z", "杭州", "自动"));
+		assertEquals("美食", entry.type());
+		assertEquals("杭州", entry.location());
+		assertEquals(List.of(image), entry.images());
+		assertEquals("美食", entry.elements().get("type"));
+		assertEquals("杭州", entry.elements().get("location"));
+		assertEquals(1, entry.elements().get("imageCount"));
+
+		JournalEntryDto second = journalService.create(authUid, email, tripId,
+				new CreateJournalRequest("灵隐寺非常安静", List.of(), "2026-12-21T10:00:00Z", "杭州", "景点"));
+		JournalPageDto page = journalService.list(authUid, tripId, null, null, 1, 20);
+		assertEquals(2, page.items().size());
+		assertEquals(second.id(), page.items().get(0).id());
+		assertEquals(1, journalService.list(authUid, tripId, "杭州", "美食", 1, 20).items().size());
+		assertTrue(journalService.list(authUid, tripId, "苏州", null, 1, 20).items().isEmpty());
+		assertTrue(journalService.list(authUid, tripId, null, "交通", 1, 20).items().isEmpty());
+
+		UUID other = UUID.randomUUID();
+		profileService.getOrCreate(other, "journal-other-" + other + "@example.com");
+		journalService.delete(authUid, entry.id());
+		assertEquals(1, journalService.list(authUid, tripId, null, null, 1, 20).items().size());
+		assertThrows(IllegalArgumentException.class, () -> journalService.delete(other, second.id()));
+	}
+
+	@Test
+	void rejectsEmptyAndTooManyImages() {
+		UUID authUid = UUID.randomUUID();
+		String email = "journal-invalid-" + authUid + "@example.com";
+		MeResponse user = profileService.getOrCreate(authUid, email);
+		long tripId = createTrip(user.id());
+		assertThrows(IllegalArgumentException.class, () -> journalService.create(authUid, email, tripId,
+				new CreateJournalRequest(" ", List.of(), null, null, null)));
+		String image = storage.store(new MockMultipartFile("file", "a.png", "image/png", new byte[] { 1 }));
+		List<String> tooMany = new ArrayList<>();
+		for (int i = 0; i < 10; i++) {
+			tooMany.add(image);
+		}
+		assertThrows(IllegalArgumentException.class, () -> journalService.create(authUid, email, tripId,
+				new CreateJournalRequest("", tooMany, null, null, null)));
+		assertThrows(IllegalArgumentException.class, () -> journalService.create(authUid, email, tripId,
+				new CreateJournalRequest("x".repeat(1001), List.of(), null, null, null)));
+		assertThrows(IllegalArgumentException.class, () -> journalService.create(authUid, email, tripId,
+				new CreateJournalRequest("测试", List.of(), "not-a-time", null, null)));
+		assertThrows(IllegalArgumentException.class, () -> journalService.create(authUid, email, tripId,
+				new CreateJournalRequest("测试", List.of(), null, null, "不存在")));
+	}
+
+	@Test
+	void infersElementsSupportsEditingPaginationAndIsolatesOwners() {
+		UUID authUid = UUID.randomUUID();
+		String email = "journal-edit-" + authUid + "@example.com";
+		MeResponse user = profileService.getOrCreate(authUid, email);
+		long tripId = createTrip(user.id());
+
+		JournalEntryDto created = journalService.create(authUid, email, tripId,
+				new CreateJournalRequest("昨天在西湖边散步，风景很好", List.of(), null, null, "自动"));
+		assertEquals("景点", created.type());
+		assertEquals("西湖", created.location());
+		assertEquals("西湖", created.elements().get("location"));
+		assertTrue(created.occurredAt().isBefore(java.time.Instant.now().minusSeconds(20 * 3600)));
+
+		JournalEntryDto updated = journalService.update(authUid, email, created.id(),
+				new UpdateJournalRequest("今天在灵隐寺慢慢走", null, "", "交通"));
+		assertEquals("交通", updated.type());
+		assertEquals("灵隐寺", updated.location());
+		assertTrue(updated.content().contains("灵隐寺"));
+
+		UUID other = UUID.randomUUID();
+		String otherEmail = "journal-other-" + other + "@example.com";
+		profileService.getOrCreate(other, otherEmail);
+		assertThrows(IllegalArgumentException.class,
+				() -> journalService.update(other, otherEmail, created.id(), new UpdateJournalRequest("越权", null, null, null)));
+		assertThrows(IllegalArgumentException.class, () -> journalService.delete(other, created.id()));
+		assertThrows(com.aitravel.backend.travel.TripNotFoundException.class,
+				() -> journalService.create(other, otherEmail, tripId,
+						new CreateJournalRequest("越权", List.of(), null, null, null)));
+
+		for (int i = 0; i < 20; i++) {
+			jdbcTemplate.update("""
+					insert into public.journal_entries (user_id, trip_id, content, occurred_at, type, elements)
+					values (?, ?, ?, now() - (? * interval '1 minute'), '其他', '{}'::jsonb)
+					""", user.id(), tripId, "分页记录" + i, i + 1);
+		}
+		JournalPageDto firstPage = journalService.list(authUid, tripId, null, null, 1, 20);
+		assertEquals(20, firstPage.items().size());
+		assertTrue(firstPage.hasMore());
+		JournalPageDto secondPage = journalService.list(authUid, tripId, null, null, 2, 20);
+		assertEquals(1, secondPage.items().size());
+		assertTrue(!secondPage.hasMore());
+	}
+
+	private long createTrip(long userId) {
+		Long id = jdbcTemplate.queryForObject("""
+				insert into public.trips (user_id, dedupe_key, title, destination, days, transport, content)
+				values (?, ?, '测试行程', '杭州', 2, '步行', '{"dayPlans":[]}'::jsonb)
+				returning id
+				""", Long.class, userId, "journal-" + UUID.randomUUID());
+		return id == null ? 0 : id;
+	}
+}

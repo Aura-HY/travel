@@ -176,6 +176,103 @@
 .my-note-card .trip-card-actions { grid-column: 1 / -1; }
 .my-note-card .trip-card-main h2 { font-size: .96rem; overflow-wrap: anywhere; }
 
+/* ---- 旅行账本 ---- */
+.trip-head-actions { margin-top: 10px; }
+.trip-head-actions .secondary-button { min-height: 44px; }
+.ledger-page h1 { margin: 6px 0 14px; }
+.ledger-warning { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 14px; padding: 12px 14px; border-radius: 14px; background: #fff4d6; color: #7a5a12; font-size: .88rem; }
+.ledger-warning--100 { background: #fde3dc; color: #8a2f22; }
+.ledger-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+.ledger-stats div { display: grid; gap: 4px; padding: 12px 10px; border: 1px solid var(--color-line); border-radius: 14px; background: var(--color-surface); }
+.ledger-stats small { color: var(--color-muted); font-size: .74rem; }
+.ledger-stats strong { font-size: .95rem; }
+.ledger-budget-form { display: flex; align-items: end; gap: 8px; margin-bottom: 16px; }
+.ledger-budget-form .field { flex: 1; margin: 0; }
+.ledger-budget-form .secondary-button { min-height: 44px; }
+.ledger-section { margin: 18px 0; }
+.ledger-section h2 { margin: 0 0 8px; font-size: .98rem; }
+.ledger-sentence { display: grid; gap: 8px; }
+.ledger-sentence textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--color-line); border-radius: 14px; font: inherit; resize: vertical; }
+.ledger-sentence .primary-button { min-height: 44px; }
+.ledger-error { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ledger-manual { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: center; }
+.ledger-manual input, .ledger-manual select { min-width: 0; min-height: 44px; padding: 8px 10px; border: 1px solid var(--color-line); border-radius: 12px; font: inherit; background: var(--color-surface); }
+.ledger-manual input[aria-label="备注"] { grid-column: 1 / -1; }
+.ledger-manual button { grid-column: 1 / -1; min-height: 44px; }
+.ledger-category-stats { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.ledger-category-stats li { display: flex; justify-content: space-between; padding: 10px 12px; border-radius: 12px; background: var(--color-sky-soft); font-size: .9rem; }
+.ledger-entries { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ledger-entry { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--color-line); border-radius: 14px; background: var(--color-surface); }
+.ledger-entry > div:first-child { display: grid; gap: 2px; }
+.ledger-entry small { color: var(--color-muted); }
+.ledger-entry-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between; }
+.ledger-confirm { display: flex; align-items: center; gap: 4px; }
+.ledger-confirm input { width: 84px; min-height: 40px; padding: 6px 8px; border: 1px solid var(--color-line); border-radius: 10px; font: inherit; }
+.trip-head-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+
+/* ---- 行李清单 ---- */
+.checklist-page h1 { margin: 6px 0 14px; }
+.checklist-progress-card { display: grid; gap: 8px; padding: 14px 16px; border-radius: 16px; background: var(--color-grass-soft); margin-bottom: 8px; }
+.checklist-progress-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.checklist-item-actions { display: flex; gap: 4px; align-items: center; }
+.checklist-edit { display: grid; grid-template-columns: 1fr 64px auto auto; gap: 6px; align-items: center; width: 100%; }
+.checklist-edit input { min-width: 0; min-height: 40px; padding: 6px 8px; border: 1px solid var(--color-line); border-radius: 10px; font: inherit; }
+.checklist-generate { display: grid; gap: 10px; }
+.checklist-generate .field { margin: 0; }
+.checklist-generate select, .checklist-add select, .checklist-add input { min-height: 44px; padding: 8px 10px; border: 1px solid var(--color-line); border-radius: 12px; background: var(--color-surface); font: inherit; }
+.checklist-scenes { display: flex; flex-wrap: wrap; gap: 10px; }
+.checklist-scenes label { display: inline-flex; gap: 6px; align-items: center; min-height: 40px; font-size: .9rem; }
+.checklist-generate-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.checklist-generate-actions button { min-height: 44px; }
+.checklist-add { display: grid; grid-template-columns: 92px 1fr 68px auto; gap: 8px; align-items: center; }
+.checklist-group { margin: 16px 0; }
+.checklist-group h2 { margin: 0 0 8px; font-size: .95rem; }
+.checklist-group ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.checklist-group li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--color-line); border-radius: 12px; background: var(--color-surface); }
+.checklist-group li label { display: flex; align-items: center; gap: 8px; min-height: 40px; flex: 1; }
+.checklist-group li span { overflow-wrap: anywhere; }
+
+/* ---- 随途记 ---- */
+.journal-page h1 { margin: 6px 0 14px; }
+.journal-form { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--color-line); border-radius: 16px; background: var(--color-surface); }
+.journal-form textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--color-line); border-radius: 14px; font: inherit; resize: vertical; }
+.journal-form-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.journal-form-head strong { font-size: .95rem; }
+.journal-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: end; }
+.journal-form-row .field { margin: 0; }
+.journal-form-row input, .journal-form-row select, .journal-filters input, .journal-filters select { min-height: 44px; padding: 8px 10px; border: 1px solid var(--color-line); border-radius: 12px; background: var(--color-surface); font: inherit; width: 100%; }
+.journal-timeline { margin-top: 20px; }
+.journal-filters { display: grid; grid-template-columns: 1fr 120px auto; gap: 8px; margin-bottom: 12px; }
+.journal-filters .secondary-button { min-height: 44px; }
+.journal-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.journal-card { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--color-line); border-radius: 16px; background: var(--color-surface); }
+.journal-card--new { border-color: var(--color-grass); background: var(--color-grass-soft); }
+.journal-card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.journal-card-head time { color: var(--color-muted); font-size: .82rem; }
+.journal-content { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.journal-images { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.journal-images img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; }
+.journal-card-foot { display: flex; justify-content: space-between; align-items: center; color: var(--color-muted); font-size: .84rem; }
+.journal-card-actions { display: flex; gap: 4px; }
+
+/* ---- 行程回顾 ---- */
+.retro-page h1 { margin: 6px 0 14px; }
+.retro-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.retro-stat { display: grid; gap: 2px; padding: 12px 10px; border: 1px solid var(--color-line); border-radius: 16px; background: var(--color-surface); }
+.retro-stat strong { font-size: 1.05rem; overflow-wrap: anywhere; }
+.retro-stat-label { color: var(--color-muted); font-size: .78rem; }
+.retro-categories { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.retro-content { display: grid; gap: 8px; padding: 16px; margin-bottom: 16px; border: 1px solid var(--color-line); border-radius: 18px; background: var(--color-surface); }
+.retro-content h2, .retro-entries h2 { margin: 0; font-size: 1rem; }
+.retro-content p { margin: 0; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
+.retro-entry-list { display: grid; gap: 10px; margin: 10px 0 0; padding: 0; list-style: none; }
+.retro-entry { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--color-line); border-radius: 16px; background: var(--color-surface); }
+.retro-entry--deleted { border-style: dashed; background: transparent; }
+.retro-entry-head { display: flex; justify-content: space-between; align-items: center; }
+.retro-entry p { margin: 0; overflow-wrap: anywhere; }
+.retro-images { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.retro-images img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; }
+
 * {
   box-sizing: border-box;
 }
