@@ -116,6 +116,33 @@ class LedgerServiceTests {
 		assertEquals(2, spaced.entries().size());
 		assertEquals(new BigDecimal("78.00"), spaced.total());
 
+		long unitSpaceTrip = createTrip(user.id());
+		LedgerView unitSpaced = ledgerService.parse(authUid, email, unitSpaceTrip, "午饭58元 打车20元");
+		assertEquals(2, unitSpaced.entries().size());
+		assertEquals(new BigDecimal("78.00"), unitSpaced.total());
+		assertTrue(unitSpaced.entries().stream().allMatch(LedgerEntryDto::confirmed));
+
+		long looseSpaceTrip = createTrip(user.id());
+		LedgerView looseSpaced = ledgerService.parse(authUid, email, looseSpaceTrip, "午饭 58 打车 20");
+		assertEquals(2, looseSpaced.entries().size());
+		assertEquals(new BigDecimal("78.00"), looseSpaced.total());
+
+		long dateTrailTrip = createTrip(user.id());
+		LedgerView trailDate = ledgerService.parse(authUid, email, dateTrailTrip, "12月20日 午饭58 打车20");
+		assertEquals(2, trailDate.entries().size());
+		assertEquals(2, trailDate.entries().stream().filter(LedgerEntryDto::confirmed).count());
+		assertTrue(trailDate.entries().stream().allMatch(entry -> entry.occurredOn().getMonthValue() == 12));
+
+		long extraTrip = createTrip(user.id());
+		assertEquals(1, ledgerService.parse(authUid, email, extraTrip, "午饭58 2人").entries().size());
+		long trailingDateTrip = createTrip(user.id());
+		assertEquals(1, ledgerService.parse(authUid, email, trailingDateTrip, "午饭58 12月20日").entries().size());
+		long timedTrip = createTrip(user.id());
+		LedgerView timed = ledgerService.parse(authUid, email, timedTrip, "门票60，排队1小时");
+		assertEquals(new BigDecimal("60.00"), timed.total());
+		assertEquals(1, timed.entries().stream().filter(LedgerEntryDto::confirmed).count());
+		assertTrue(timed.entries().stream().anyMatch(entry -> entry.category().equals("门票") && entry.confirmed()));
+
 		long bareTrip = createTrip(user.id());
 		LedgerEntryDto bare = ledgerService.parse(authUid, email, bareTrip, "58元").entries().get(0);
 		assertEquals("", bare.note());

@@ -33,9 +33,9 @@ public class JournalService {
 	private static final Set<Integer> PAGE_SIZES = Set.of(20, 50);
 	private static final int maxImages = 9;
 	private static final java.util.regex.Pattern LOCATION_IN_TEXT = java.util.regex.Pattern.compile(
-			"(?:在|到|去|位于|逛|游)(?:了)?([\\u4e00-\\u9fa5A-Za-z]{1,12}(?:湖|山|寺|公园|博物馆|街|路|站|机场|酒店|广场|古镇|岛|海|塔|桥|巷|城|谷|村|镇))");
+			"(?:在|到|去|位于|逛|游)(?:了)?([\\u4e00-\\u9fa5A-Za-z]{0,12}(?:湖|山|寺|公园|博物馆|街|路|站|机场|酒店|广场|古镇|岛|海|塔|桥|巷|城|谷|村|镇))");
 	private static final java.util.regex.Pattern LOCATION_GENERIC = java.util.regex.Pattern.compile(
-			"([\\u4e00-\\u9fa5A-Za-z]{1,10}(?:湖|山|寺|公园|博物馆|街|路|站|机场|酒店|广场|古镇|岛|海|塔|桥|巷|城|谷|村|镇))");
+			"([\\u4e00-\\u9fa5A-Za-z]{0,10}(?:湖|山|寺|公园|博物馆|街|路|站|机场|酒店|广场|古镇|岛|海|塔|桥|巷|城|谷|村|镇))");
 
 	private final JdbcTemplate jdbcTemplate;
 	private final ProfileService profileService;
@@ -296,11 +296,22 @@ public class JournalService {
 	}
 
 	private static String cleanLocation(String value) {
-		String cleaned = value.replaceFirst("^(?:去了?|到了?|在|位于|逛了?|游)", "").trim();
+		String cleaned = value.trim();
+		String previous;
+		do {
+			previous = cleaned;
+			cleaned = cleaned.replaceFirst(
+					"^(?:今天|昨天|前天|上午|下午|中午|晚上|周末|第二天|然后|又|和朋友|朋友|一起|我们|我|他|她|去了?|到了?|在|位于|逛了?|游|了)",
+					"").trim();
+		}
+		while (!cleaned.equals(previous));
+		if (cleaned.isEmpty() || cleaned.contains("了") || cleaned.contains("在")) {
+			return null;
+		}
 		if (cleaned.length() > 50) {
 			cleaned = cleaned.substring(0, 50);
 		}
-		return cleaned.isEmpty() ? null : cleaned;
+		return cleaned;
 	}
 
 	private static Instant parseTime(String value) {

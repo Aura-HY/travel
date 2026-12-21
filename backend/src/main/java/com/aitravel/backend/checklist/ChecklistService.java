@@ -114,14 +114,24 @@ public class ChecklistService {
 		for (TemplateItem template : templates) {
 			uniqueTemplates.putIfAbsent(key(template.category(), template.name()), template);
 		}
+		int total = existingByKey.size();
+		Map<String, Integer> categoryCounts = new LinkedHashMap<>();
+		for (ChecklistItemDto existing : existingByKey.values()) {
+			categoryCounts.merge(existing.category(), 1, Integer::sum);
+		}
 		for (TemplateItem template : uniqueTemplates.values()) {
 			if (existingByKey.containsKey(key(template.category(), template.name()))) {
+				continue;
+			}
+			if (total >= MAX_TOTAL || categoryCounts.getOrDefault(template.category(), 0) >= MAX_PER_CATEGORY) {
 				continue;
 			}
 			jdbcTemplate.update("""
 					insert into public.checklist_items (user_id, trip_id, category, name, quantity, checked)
 					values (?, ?, ?, ?, ?, false)
 					""", userId, tripId, template.category(), template.name(), template.quantity());
+			total++;
+			categoryCounts.merge(template.category(), 1, Integer::sum);
 		}
 		return get(authUid, tripId);
 	}

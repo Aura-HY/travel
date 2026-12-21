@@ -142,6 +142,24 @@ class JournalServiceTests {
 		assertTrue(!secondPage.hasMore());
 	}
 
+	@Test
+	void infersCommonLocationPhrasesWithoutSwallowingPrefixes() {
+		UUID authUid = UUID.randomUUID();
+		String email = "journal-location-" + authUid + "@example.com";
+		MeResponse user = profileService.getOrCreate(authUid, email);
+		long tripId = createTrip(user.id());
+
+		JournalEntryDto museum = journalService.create(authUid, email, tripId,
+				new CreateJournalRequest("下午去了博物馆", List.of(), null, null, "自动"));
+		assertEquals("博物馆", museum.location());
+		JournalEntryDto park = journalService.create(authUid, email, tripId,
+				new CreateJournalRequest("今天在公园散步", List.of(), null, null, "自动"));
+		assertEquals("公园", park.location());
+		JournalEntryDto hotel = journalService.create(authUid, email, tripId,
+				new CreateJournalRequest("和朋友去了酒店", List.of(), null, null, "自动"));
+		assertEquals("酒店", hotel.location());
+	}
+
 	private long createTrip(long userId) {
 		Long id = jdbcTemplate.queryForObject("""
 				insert into public.trips (user_id, dedupe_key, title, destination, days, transport, content)

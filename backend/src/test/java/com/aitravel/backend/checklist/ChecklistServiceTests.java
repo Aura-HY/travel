@@ -133,6 +133,10 @@ class ChecklistServiceTests {
 		IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
 				() -> checklistService.add(authUid, tripId, new AddChecklistRequest("药品", "新药品", 1)));
 		assertTrue(error.getMessage().contains("80 项"));
+		ChecklistView capped = checklistService.generate(authUid, email, tripId,
+				new GenerateChecklistRequest("冬", List.of("海边"), true));
+		assertEquals(80, capped.total());
+		assertTrue(capped.groups().stream().allMatch(group -> group.items().size() <= 20));
 	}
 
 	private long createTrip(long userId) {

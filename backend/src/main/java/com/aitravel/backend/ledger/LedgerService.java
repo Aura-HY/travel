@@ -30,10 +30,10 @@ public class LedgerService {
 	private static final Pattern AMOUNT = Pattern.compile("\\d+(?:\\.\\d{1,2})?");
 	private static final Pattern INVALID_DECIMAL = Pattern.compile("\\d+\\.\\d{3,}");
 	private static final Pattern QUANTITY = Pattern.compile(
-			"\\d+(?:\\.\\d+)?(?:个|杯|份|人|张|件|碗|瓶|次|天|晚|只|斤|公斤|克|盒|包|支|双|套|位|间|片|根|条|袋|本)");
+			"\\d+(?:\\.\\d+)?(?:个月|小时|分钟|公里|公斤|个|杯|份|人|张|件|碗|瓶|次|天|晚|只|斤|克|盒|包|支|双|套|位|间|片|根|条|袋|本|米|岁|周)");
 	private static final Pattern DATE_WORD = Pattern.compile("今天|昨天|前天");
 	private static final Pattern DATE_MD = Pattern.compile("(\\d{1,2})月(\\d{1,2})[日号]?");
-	private static final Pattern SPLIT = Pattern.compile("[，,。;；\\n]+|(?<=\\d)\\s+(?=[^\\s]*\\d)");
+	private static final Pattern PUNCTUATION = Pattern.compile("[，,。;；\\n]+");
 	private static final BigDecimal MAX_AMOUNT = new BigDecimal("100000000");
 
 	private final JdbcTemplate jdbcTemplate;
@@ -115,13 +115,7 @@ public class LedgerService {
 		if (input.isEmpty() || input.codePointCount(0, input.length()) > 200) {
 			throw new IllegalArgumentException("一句话记账需为 1–200 字");
 		}
-		List<String> segments = new ArrayList<>();
-		for (String raw : SPLIT.split(input)) {
-			String segment = raw.trim();
-			if (!segment.isEmpty()) {
-				segments.add(segment);
-			}
-		}
+		List<String> segments = splitSegments(input);
 		if (segments.size() > 10) {
 			throw new IllegalArgumentException("一句话最多记 10 笔，请拆分后重试");
 		}
@@ -151,6 +145,9 @@ public class LedgerService {
 					}
 				}
 			}
+			if (!hasMeaningfulContent(working)) {
+				continue;
+			}
 			if (INVALID_DECIMAL.matcher(working).find()) {
 				throw new IllegalArgumentException("金额最多保留两位小数");
 			}
@@ -162,11 +159,13 @@ public class LedgerService {
 			int unitStart = -1;
 			int unitEnd = -1;
 			String unitChosen = null;
+			int candidateCount = 0;
 			while (matcher.find()) {
 				String after = amountSource.substring(matcher.end());
 				if (after.startsWith("年") || after.startsWith("月") || after.startsWith("日") || after.startsWith("号")) {
 					continue;
 				}
+				candidateCount++;
 				chosen = matcher.group();
 				amountStart = matcher.start();
 				amountEnd = matcher.end();
@@ -175,10 +174,13 @@ public class LedgerService {
 					int unitOffset = after.indexOf(rest.charAt(0));
 					unitChosen = chosen;
 					unitStart = amountStart;
-					unitEnd = amountEnd;
-					unitOffset = matcher.end() + unitOffset;
-					unitEnd = unitOffset + 1;
+					unitEnd = matcher.end() + unitOffset + 1;
 				}
+			}
+			if (candidateCount > 1) {
+				// 同一片段出现多个金额且无分隔，无法判断归属：保留整段待确认。
+				chosen = null;
+				unitChosen = null;
 			}
 			if (unitChosen != null) {
 				chosen = unitChosen;
@@ -210,6 +212,66 @@ public class LedgerService {
 					category, note, occurredOn, confirmed);
 		}
 		return get(authUid, tripId);
+	}
+
+	private static List<String> splitSegments(String input) {
+		List<String> segments = new ArrayList<>();
+		for (String raw : PUNCTUATION.split(input)) {
+			String chunk = raw.trim();
+			if (chunk.isEmpty()) {
+				continue;
+			}
+			String[] tokens = chunk.split("\\s+");
+			if (tokens.length <= 1) {
+				segments.add(chunk);
+				continue;
+			}
+			StringBuilder current = new StringBuilder(tokens[0]);
+			for (int i = 1; i < tokens.length; i++) {
+				String next = tokens[i];
+				boolean accHasAmount = hasAmountToken(current.toString());
+				boolean nextHasDigit = next.chars().anyMatch(Character::isDigit);
+				if (accHasAmount && (nextHasDigit || remainingHasDigit(tokens, i + 1))) {
+					segments.add(current.toString().trim());
+					current = new StringBuilder(next);
+				}
+				else {
+					current.append(' ').append(next);
+				}
+			}
+			String tail = current.toString().trim();
+			if (!tail.isEmpty()) {
+				segments.add(tail);
+			}
+		}
+		return segments;
+	}
+
+	private static boolean remainingHasDigit(String[] tokens, int from) {
+		for (int i = from; i < tokens.length; i++) {
+			if (tokens[i].chars().anyMatch(Character::isDigit)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean hasAmountToken(String text) {
+		String stripped = DATE_WORD.matcher(text).replaceAll(" ");
+		stripped = DATE_MD.matcher(stripped).replaceAll(" ");
+		String source = blankQuantities(stripped);
+		Matcher matcher = AMOUNT.matcher(source);
+		while (matcher.find()) {
+			String after = source.substring(matcher.end());
+			if (!(after.startsWith("年") || after.startsWith("月") || after.startsWith("日") || after.startsWith("号"))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean hasMeaningfulContent(String text) {
+		return !blankQuantities(text).replaceAll("[\\s，,。;；:：]+", "").isEmpty();
 	}
 
 	private static String blankQuantities(String input) {
