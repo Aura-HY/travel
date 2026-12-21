@@ -88,7 +88,7 @@ public class NoteQueryService {
 		queryParams.add(safeSize + 1);
 		queryParams.add((page - 1) * safeSize);
 
-		List<NoteSummary> rows = jdbcTemplate.query(sql, this::mapRow, queryParams.toArray());
+		List<NoteSummary> rows = jdbcTemplate.query(sql, NoteQueryService::mapSummaryRow, queryParams.toArray());
 		boolean hasMore = rows.size() > safeSize;
 		if (hasMore) {
 			rows = new ArrayList<>(rows.subList(0, safeSize));
@@ -122,10 +122,14 @@ public class NoteQueryService {
 				       n.comment_count,
 				       n.collected_count,
 				       exists(select 1 from public.note_likes l where l.note_id = n.id and l.user_id = ?) as liked,
-				       exists(select 1 from public.note_favorites f where f.note_id = n.id and f.user_id = ?) as collected,
+				       f.note_id is not null as collected,
+				       f.category_id,
+				       c.name as category_name,
 				       coalesce(n.published_at, n.created_at) as created_at
 				from public.travel_note n
 				left join public.users u on u.id = n.user_id
+				left join public.note_favorites f on f.note_id = n.id and f.user_id = ?
+				left join public.favorite_categories c on c.user_id = f.user_id and c.id = f.category_id
 				where n.id = ? and n.status = 'published'
 				""", (rs, rowNum) -> {
 			Array tagArray = rs.getArray("tags");
@@ -145,6 +149,8 @@ public class NoteQueryService {
 					rs.getInt("collected_count"),
 					rs.getBoolean("liked"),
 					rs.getBoolean("collected"),
+					rs.getObject("category_id", Long.class),
+					rs.getString("category_name"),
 					createdAt == null ? Instant.now() : createdAt.toInstant());
 		}, currentUserId, currentUserId, id);
 
@@ -157,10 +163,11 @@ public class NoteQueryService {
 				(rs, rowNum) -> rs.getString("image_url"), id);
 		return new NoteDetail(detail.id(), detail.authorNickname(), detail.authorAvatarUrl(), detail.city(),
 				detail.title(), detail.body(), images, detail.tags(), detail.likeCount(),
-				detail.commentCount(), detail.collectedCount(), detail.liked(), detail.collected(), detail.createdAt());
+				detail.commentCount(), detail.collectedCount(), detail.liked(), detail.collected(),
+				detail.categoryId(), detail.categoryName(), detail.createdAt());
 	}
 
-	private NoteSummary mapRow(ResultSet rs, int rowNum) throws SQLException {
+	static NoteSummary mapSummaryRow(ResultSet rs, int rowNum) throws SQLException {
 		Long id = rs.getLong("id");
 		Array tagArray = rs.getArray("tags");
 		List<String> tags = tagArray == null

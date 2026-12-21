@@ -31,7 +31,7 @@ npm install
 npm run db:start        # 首次会拉取镜像；完成后见 supabase status 输出
 npm run infra:up       # 启动 Redis
 npm run db:reset       # 重建本地库（仅本地）
-npm run db:local:setup # 应用 schema.sql、NOTE-2 增量 SQL 与本地 fixtures.sql
+npm run db:local:setup # 应用 schema.sql、NOTE-2/FAV-1 增量 SQL 与本地 fixtures.sql
 
 # 2) 前端
 cd frontend
@@ -60,6 +60,8 @@ $env:DB_PASSWORD='<db-password>'
 云端只读发现页；**禁止对云端执行 `supabase db reset` 或 seed**。当前云端有 229 篇 `travel_note` 和 1,874 张图片 URL；221 个 `users` 保留为虚拟作者，真实登录用户通过 `auth_uid` 映射。
 
 NOTE-2 需要 `supabase/snippets/20261218_note_interactions.sql` 中的增量表。该 SQL 已纳入本地初始化流程。云端部署前先备份、评审并应用该文件，再部署新版后端；禁止将本地 fixture 应用到云端。
+
+FAV-1 需要在 NOTE-2 增量 SQL 后按顺序应用 `supabase/snippets/20261221_favorite_categories.sql`；既有收藏默认保留在「未分类」。该 SQL 已纳入本地初始化流程，云端仍须单独评审后部署。
 
 在上级目录 `旅行设计/` 运行一键验证：`node scripts/verify.mjs`（自动启动本地栈、重置迁移、启动 Redis，再跑前后端检查）。
 

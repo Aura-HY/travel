@@ -3,6 +3,7 @@ package com.aitravel.backend.common;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import com.aitravel.backend.note.NoteNotFoundException;
+import com.aitravel.backend.note.FavoriteNotFoundException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -28,5 +29,11 @@ public class GlobalExceptionHandler {
 	ResponseEntity<ApiError> handleNoteNotFound(NoteNotFoundException exception) {
 		return ResponseEntity.status(HttpStatus.NOT_FOUND)
 			.body(ApiError.of("NOTE_NOT_FOUND", exception.getMessage()));
+	}
+
+	@ExceptionHandler(FavoriteNotFoundException.class)
+	ResponseEntity<ApiError> handleFavoriteNotFound(FavoriteNotFoundException exception) {
+		return ResponseEntity.status(HttpStatus.NOT_FOUND)
+			.body(ApiError.of("FAVORITE_NOT_FOUND", exception.getMessage()));
 	}
 }

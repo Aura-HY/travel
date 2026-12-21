@@ -17,5 +17,7 @@ public record NoteDetail(
 		int collectedCount,
 		boolean liked,
 		boolean collected,
+		Long categoryId,
+		String categoryName,
 		Instant createdAt) {
 }
