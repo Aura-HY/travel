@@ -6,6 +6,7 @@ import { fetchNoteDetail, setNoteCollected, setNoteLiked } from '../../lib/notes
 import type { NoteDetail } from '../../lib/notes'
 import { useAuth } from '../auth/useAuth'
 import { NoteComments } from './NoteComments'
+import { CategoryPicker } from '../favorites/CategoryPicker'
 
 function formatDate(value: string): string {
   const date = new Date(value)
@@ -64,12 +65,13 @@ function ActionIcon({ name }: { name: 'heart' | 'comment' | 'bookmark' }) {
   )
 }
 
-export function NoteDetailPage({ noteId, initialScroll = 0, onBack, onLogin, onLikeCountChange }: {
+export function NoteDetailPage({ noteId, initialScroll = 0, onBack, onLogin, onLikeCountChange, onFavoriteChange }: {
   noteId: number
   initialScroll?: number
   onBack: () => void
   onLogin: () => void
   onLikeCountChange: (count: number) => void
+  onFavoriteChange: () => void
 }) {
   const { session } = useAuth()
   const accessToken = session?.access_token ?? null
@@ -80,6 +82,7 @@ export function NoteDetailPage({ noteId, initialScroll = 0, onBack, onLogin, onL
   const [pending, setPending] = useState<'like' | 'favorite' | null>(null)
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
+  const [showCategoryPicker, setShowCategoryPicker] = useState(false)
   const commentsRef = useRef<HTMLElement>(null)
   const active = useRef(false)
   const mutationPending = useRef(false)
@@ -140,8 +143,9 @@ export function NoteDetailPage({ noteId, initialScroll = 0, onBack, onLogin, onL
         setNote((current) => current && { ...current, ...next })
       } else {
         const next = await setNoteCollected(note.id, !note.collected, accessToken)
+        onFavoriteChange()
         if (!active.current) return
-        setNote((current) => current && { ...current, ...next })
+        setNote((current) => current && { ...current, ...next, categoryId: null, categoryName: null })
         setNotice({ text: next.collected ? '已保存到「未分类」' : '已取消收藏' })
       }
     } catch (reason) {
@@ -236,6 +240,12 @@ export function NoteDetailPage({ noteId, initialScroll = 0, onBack, onLogin, onL
               <span>{note.collected ? '已收藏' : '收藏'} {note.collectedCount}</span>
             </button>
           </div>
+          {note.collected && accessToken ? (
+            <div className="detail-favorite-category">
+              <span>收藏分类：<strong>{note.categoryName ?? '未分类'}</strong></span>
+              <button type="button" className="text-button" disabled={pending !== null} onClick={() => setShowCategoryPicker(true)}>更改分类</button>
+            </div>
+          ) : null}
           {notice ? (
             <p className={notice.error ? 'interaction-error' : 'auth-notice'} role={notice.error ? 'alert' : 'status'}>
               {notice.text}
@@ -256,6 +266,19 @@ export function NoteDetailPage({ noteId, initialScroll = 0, onBack, onLogin, onL
         </article>
       )}
       {preview ? <ImagePreview source={preview} onClose={() => setPreview(null)} /> : null}
+      {showCategoryPicker && accessToken && note?.collected ? <CategoryPicker
+        token={accessToken}
+        noteId={note.id}
+        categoryId={note.categoryId}
+        onClose={() => setShowCategoryPicker(false)}
+        onCategoriesChanged={onFavoriteChange}
+        onMoved={(categoryId, categoryName) => {
+          setNote((current) => current && { ...current, categoryId, categoryName })
+          setNotice({ text: `已移动到「${categoryName ?? '未分类'}」` })
+          setShowCategoryPicker(false)
+          onFavoriteChange()
+        }}
+      /> : null}
     </main>
   )
 }

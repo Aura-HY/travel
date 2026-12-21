@@ -12,17 +12,18 @@ function formatDate(value: string): string {
 function NoteCover({ note }: { note: NoteSummary }) {
   const source = resolveImageUrl(note.coverImageUrl)
   const [failed, setFailed] = useState(false)
+  const [loaded, setLoaded] = useState(false)
 
   useEffect(() => {
-    if (!source) return
+    if (!source || loaded) return
     const timer = window.setTimeout(() => setFailed(true), 8000)
     return () => window.clearTimeout(timer)
-  }, [source])
+  }, [source, loaded])
 
   if (source && !failed) {
     return (
       <div className="note-cover">
-        <img src={source} alt="" loading="lazy" onError={() => setFailed(true)} />
+        <img src={source} alt="" loading="lazy" onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />
       </div>
     )
   }

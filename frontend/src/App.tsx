@@ -6,6 +6,9 @@ import { useAuth } from './features/auth/useAuth'
 import { DiscoverPage } from './features/discover/DiscoverPage'
 import { NoteDetailPage } from './features/discover/NoteDetailPage'
 import { HomePage } from './features/home/HomePage'
+import { FavoritesPage } from './features/favorites/FavoritesPage'
+import type { PlanningCategory } from './features/favorites/FavoritesPage'
+import type { FavoriteCategories } from './lib/favorites'
 
 type Tab = 'home' | 'discover' | 'ai' | 'me'
 
@@ -99,11 +102,12 @@ function LoginPrompt({ message, onLogin }: { message: string; onLogin: () => voi
   )
 }
 
-function AiPlaceholder() {
+function AiPlaceholder({ category }: { category: PlanningCategory | null }) {
   return (
     <section className="placeholder-page">
       <p className="eyebrow">PLAN IT SLOWLY</p>
       <h1>AI 规划</h1>
+      {category ? <p className="favorite-planning-scope">资料范围：{category.name}</p> : null}
       <div className="empty-state empty-state--compact">
         <span className="empty-orb" aria-hidden="true" />
         <h3>小慢正在准备中</h3>
@@ -113,7 +117,7 @@ function AiPlaceholder() {
   )
 }
 
-function MePage() {
+function MePage({ onOpenFavorites }: { onOpenFavorites: () => void }) {
   const { user, profile, loading, signOut, saveNickname } = useAuth()
   const [nickname, setNickname] = useState(profile?.nickname ?? '')
   const [syncedNickname, setSyncedNickname] = useState<string | null>(null)
@@ -173,10 +177,10 @@ function MePage() {
           <span>我的旅程</span>
           <small>0 段</small>
         </div>
-        <div className="menu-row">
+        <button type="button" className="menu-row favorite-menu-entry" onClick={onOpenFavorites}>
           <span>我的收藏</span>
-          <small>旅行灵感知识库</small>
-        </div>
+          <small>旅行灵感知识库 ›</small>
+        </button>
         <div className="menu-row">
           <span>我的发布</span>
           <small>还没有发布</small>
@@ -191,7 +195,7 @@ function MePage() {
 }
 
 function TravelShell() {
-  const { user, authRequested, clearAuthRequest } = useAuth()
+  const { user, session, authRequested, clearAuthRequest } = useAuth()
   const userId = user?.id ?? null
   const [previousUserId, setPreviousUserId] = useState(userId)
   const [tab, setTab] = useState<Tab>(user ? 'home' : 'discover')
@@ -202,11 +206,22 @@ function TravelShell() {
   const listScroll = useRef(0)
   const restoreListScroll = useRef(false)
   const [detailScroll, setDetailScroll] = useState(0)
+  const [favoriteOwnerId, setFavoriteOwnerId] = useState<string | null>(null)
+  const [favoriteRevision, setFavoriteRevision] = useState(0)
+  const [openedFromFavorites, setOpenedFromFavorites] = useState(false)
+  const [planningCategory, setPlanningCategory] = useState<PlanningCategory | null>(null)
+  const favoritesOpen = userId !== null && favoriteOwnerId === userId
 
   if (previousUserId !== userId) {
     setPreviousUserId(userId)
     setShowAuth(false)
-    if (openNoteId === null) setTab(user ? 'home' : 'discover')
+    setFavoriteOwnerId(null)
+    setPlanningCategory(null)
+    if (openedFromFavorites) {
+      setOpenNoteId(null)
+      setOpenedFromFavorites(false)
+    }
+    if (openNoteId === null || openedFromFavorites) setTab(user ? 'home' : 'discover')
   }
 
   const authVisible = !user && (showAuth || authRequested)
@@ -222,12 +237,15 @@ function TravelShell() {
   const openNote = (id: number) => {
     listScroll.current = window.scrollY
     setDetailScroll(0)
+    setOpenedFromFavorites(favoritesOpen)
     setOpenNoteId(id)
   }
 
   const closeNote = () => {
     restoreListScroll.current = true
     setOpenNoteId(null)
+    if (openedFromFavorites) setFavoriteRevision((version) => version + 1)
+    setOpenedFromFavorites(false)
   }
 
   const openAuth = () => {
@@ -242,7 +260,33 @@ function TravelShell() {
 
   const openDiscover = (city?: string) => {
     setDiscoverCity(city)
+    setFavoriteOwnerId(null)
     setTab('discover')
+  }
+
+  const changeTab = (next: Tab) => {
+    setFavoriteOwnerId(null)
+    setTab(next)
+  }
+
+  const openFavorites = () => {
+    if (!userId) return
+    setFavoriteOwnerId(userId)
+    window.scrollTo(0, 0)
+  }
+
+  const useCategory = (category: PlanningCategory) => {
+    setPlanningCategory(category)
+    changeTab('ai')
+    window.scrollTo(0, 0)
+  }
+
+  const syncPlanningCategory = (summary: FavoriteCategories) => {
+    setPlanningCategory((current) => {
+      if (!current || current.id === null) return current
+      const category = summary.categories.find((item) => item.id === current.id)
+      return category ? { id: category.id, name: category.name } : null
+    })
   }
 
   return (
@@ -253,17 +297,26 @@ function TravelShell() {
           {tab === 'discover' ? (
             <DiscoverPage initialCity={discoverCity} onOpenNote={openNote} likeUpdate={likeUpdate} />
           ) : null}
-          {tab === 'home' ? (user ? <HomePage onOpenTab={setTab} onOpenDiscover={openDiscover} /> : (
+          {tab === 'home' ? (user ? <HomePage onOpenTab={changeTab} onOpenDiscover={openDiscover} /> : (
             <LoginPrompt message="登录后可以管理你的旅程和旅行记录。" onLogin={openAuth} />
           )) : null}
-          {tab === 'ai' ? (user ? <AiPlaceholder /> : (
+          {tab === 'ai' ? (user ? <AiPlaceholder category={planningCategory} /> : (
             <LoginPrompt message="登录后使用 AI 规划，保存属于你的行程。" onLogin={openAuth} />
           )) : null}
-          {tab === 'me' ? (user ? <MePage key={user.id} /> : (
+          {tab === 'me' ? (user && session ? (favoritesOpen ? <FavoritesPage
+            key={user.id}
+            token={session.access_token}
+            refreshVersion={favoriteRevision}
+            onBack={() => setFavoriteOwnerId(null)}
+            onOpenNote={openNote}
+            onDiscover={() => openDiscover()}
+            onUseCategory={useCategory}
+            onCategories={syncPlanningCategory}
+          /> : <MePage key={user.id} onOpenFavorites={openFavorites} />) : (
             <LoginPrompt message="登录后查看收藏、发布和旅行偏好。" onLogin={openAuth} />
           )) : null}
         </div>
-        <TabBar active={tab} onChange={setTab} />
+        <TabBar active={tab} onChange={changeTab} />
       </main>
       {authVisible ? (
         <main className="app-shell">
@@ -280,6 +333,7 @@ function TravelShell() {
           onBack={closeNote}
           onLogin={openAuth}
           onLikeCountChange={(likeCount) => setLikeUpdate({ id: openNoteId, likeCount })}
+          onFavoriteChange={() => setFavoriteRevision((version) => version + 1)}
         />
       ) : null}
     </>

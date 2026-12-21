@@ -9,37 +9,39 @@ import type { AuthContextValue } from './AuthContext'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
-  const [profile, setProfile] = useState<MeProfile | null>(null)
+  const [ownedProfile, setProfile] = useState<{ userId: string; data: MeProfile } | null>(null)
   const [loading, setLoading] = useState(true)
   const [profileError, setProfileError] = useState<string | null>(null)
   const [flashMessage, setFlashMessage] = useState<string | null>(null)
   const [authRequested, setAuthRequested] = useState(false)
 
   const accessToken = session?.access_token ?? null
+  const userId = session?.user.id ?? null
+  const profile = ownedProfile?.userId === userId ? ownedProfile?.data ?? null : null
 
   const refreshProfile = useCallback(async () => {
-    if (!accessToken) {
+    if (!accessToken || !userId) {
       setProfile(null)
       setProfileError(null)
       return
     }
     try {
       setProfileError(null)
-      setProfile(await fetchMe(accessToken))
+      setProfile({ userId, data: await fetchMe(accessToken) })
     } catch (error) {
       setProfileError(error instanceof Error ? error.message : '加载用户资料失败')
     }
-  }, [accessToken])
+  }, [accessToken, userId])
 
   useEffect(() => {
-    if (!accessToken) {
+    if (!accessToken || !userId) {
       return
     }
     let active = true
     fetchMe(accessToken)
       .then((next) => {
         if (!active) return
-        setProfile(next)
+        setProfile({ userId, data: next })
         setProfileError(null)
       })
       .catch((error) => {
@@ -49,7 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false
     }
-  }, [accessToken])
+  }, [accessToken, userId])
 
   useEffect(() => {
     let active = true
@@ -145,13 +147,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       refreshProfile,
       async saveNickname(nickname) {
-        if (!accessToken) return null
+        if (!accessToken || !userId) return null
         const next = await updateMyNickname(accessToken, nickname)
-        setProfile(next)
+        setProfile({ userId, data: next })
         return next
       },
     }
-  }, [accessToken, authRequested, flashMessage, loading, profile, profileError, refreshProfile, session])
+  }, [accessToken, authRequested, flashMessage, loading, profile, profileError, refreshProfile, session, userId])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

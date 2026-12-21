@@ -53,6 +53,8 @@ export interface NoteDetail {
   collectedCount: number
   liked: boolean
   collected: boolean
+  categoryId: number | null
+  categoryName: string | null
   createdAt: string
 }
 
