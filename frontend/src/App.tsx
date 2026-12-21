@@ -9,6 +9,8 @@ import { HomePage } from './features/home/HomePage'
 import { FavoritesPage } from './features/favorites/FavoritesPage'
 import type { PlanningCategory } from './features/favorites/FavoritesPage'
 import type { FavoriteCategories } from './lib/favorites'
+import { PlanningScopePanel } from './features/planning/PlanningScope'
+import type { PlanningScope } from './features/planning/PlanningScope'
 
 type Tab = 'home' | 'discover' | 'ai' | 'me'
 
@@ -102,12 +104,12 @@ function LoginPrompt({ message, onLogin }: { message: string; onLogin: () => voi
   )
 }
 
-function AiPlaceholder({ category }: { category: PlanningCategory | null }) {
+function AiPlaceholder({ token, scope, onApply }: { token: string; scope: PlanningScope; onApply: (scope: PlanningScope) => void }) {
   return (
     <section className="placeholder-page">
       <p className="eyebrow">PLAN IT SLOWLY</p>
       <h1>AI 规划</h1>
-      {category ? <p className="favorite-planning-scope">资料范围：{category.name}</p> : null}
+      <PlanningScopePanel token={token} scope={scope} onApply={onApply} />
       <div className="empty-state empty-state--compact">
         <span className="empty-orb" aria-hidden="true" />
         <h3>小慢正在准备中</h3>
@@ -209,14 +211,14 @@ function TravelShell() {
   const [favoriteOwnerId, setFavoriteOwnerId] = useState<string | null>(null)
   const [favoriteRevision, setFavoriteRevision] = useState(0)
   const [openedFromFavorites, setOpenedFromFavorites] = useState(false)
-  const [planningCategory, setPlanningCategory] = useState<PlanningCategory | null>(null)
+  const [planningScope, setPlanningScope] = useState<PlanningScope>({ mode: 'normal' })
   const favoritesOpen = userId !== null && favoriteOwnerId === userId
 
   if (previousUserId !== userId) {
     setPreviousUserId(userId)
     setShowAuth(false)
     setFavoriteOwnerId(null)
-    setPlanningCategory(null)
+    setPlanningScope({ mode: 'normal' })
     if (openedFromFavorites) {
       setOpenNoteId(null)
       setOpenedFromFavorites(false)
@@ -276,16 +278,16 @@ function TravelShell() {
   }
 
   const useCategory = (category: PlanningCategory) => {
-    setPlanningCategory(category)
+    setPlanningScope({ mode: 'category', id: category.id, name: category.name })
     changeTab('ai')
     window.scrollTo(0, 0)
   }
 
   const syncPlanningCategory = (summary: FavoriteCategories) => {
-    setPlanningCategory((current) => {
-      if (!current || current.id === null) return current
+    setPlanningScope((current) => {
+      if (current.mode !== 'category' || current.id === null) return current
       const category = summary.categories.find((item) => item.id === current.id)
-      return category ? { id: category.id, name: category.name } : null
+      return category ? { mode: 'category', id: category.id, name: category.name } : current
     })
   }
 
@@ -300,7 +302,7 @@ function TravelShell() {
           {tab === 'home' ? (user ? <HomePage onOpenTab={changeTab} onOpenDiscover={openDiscover} /> : (
             <LoginPrompt message="登录后可以管理你的旅程和旅行记录。" onLogin={openAuth} />
           )) : null}
-          {tab === 'ai' ? (user ? <AiPlaceholder category={planningCategory} /> : (
+          {tab === 'ai' ? (user && session ? <AiPlaceholder token={session.access_token} scope={planningScope} onApply={setPlanningScope} /> : (
             <LoginPrompt message="登录后使用 AI 规划，保存属于你的行程。" onLogin={openAuth} />
           )) : null}
           {tab === 'me' ? (user && session ? (favoritesOpen ? <FavoritesPage
