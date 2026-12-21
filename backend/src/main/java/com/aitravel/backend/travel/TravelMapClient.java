@@ -86,12 +86,16 @@ public class TravelMapClient {
 					? route.path("paths").get(0)
 					: route.path("transits").isArray() && !route.path("transits").isEmpty()
 							? route.path("transits").get(0) : null;
-			if (first == null || !first.path("duration").isIntegralNumber()) {
+			if (first == null || !first.has("duration")) {
 				return null;
 			}
-			int durationMinutes = first.path("duration").asInt() / 60;
-			long distanceMeters = first.path("distance").isIntegralNumber() ? first.path("distance").asLong() : 0;
-			return new RouteInfo(distanceMeters, durationMinutes);
+			Integer durationSeconds = intField(first.path("duration"));
+			if (durationSeconds == null) {
+				return null;
+			}
+			int durationMinutes = durationSeconds / 60;
+			Long distanceMeters = longField(first.path("distance"));
+			return new RouteInfo(distanceMeters == null ? 0 : distanceMeters, durationMinutes);
 		}
 		catch (Exception exception) {
 			return null;
@@ -100,6 +104,42 @@ public class TravelMapClient {
 
 	public boolean configured() {
 		return !key.isEmpty();
+	}
+
+	private static Integer intField(JsonNode node) {
+		if (node.isIntegralNumber()) {
+			return node.asInt();
+		}
+		if (node.isNumber()) {
+			return (int) Math.round(node.asDouble());
+		}
+		if (node.isTextual()) {
+			try {
+				return Integer.parseInt(node.asText());
+			}
+			catch (NumberFormatException exception) {
+				return null;
+			}
+		}
+		return null;
+	}
+
+	private static Long longField(JsonNode node) {
+		if (node.isIntegralNumber()) {
+			return node.asLong();
+		}
+		if (node.isNumber()) {
+			return Math.round(node.asDouble());
+		}
+		if (node.isTextual()) {
+			try {
+				return Long.parseLong(node.asText());
+			}
+			catch (NumberFormatException exception) {
+				return null;
+			}
+		}
+		return null;
 	}
 
 	private JsonNode getJson(String url) throws Exception {

@@ -21,7 +21,7 @@ class TravelMapClientTests {
 			server.createContext("/geocode/geo", exchange ->
 					respond(exchange, "{\"status\":\"1\",\"geocodes\":[{\"location\":\"120.1,30.2\"}]}"));
 			server.createContext("/direction/walking", exchange ->
-					respond(exchange, "{\"status\":\"1\",\"route\":{\"paths\":[{\"duration\":120,\"distance\":1000}]}}"));
+					respond(exchange, "{\"status\":\"1\",\"route\":{\"paths\":[{\"duration\":\"120\",\"distance\":\"1000\"}]}}"));
 			server.start();
 			String base = "http://127.0.0.1:" + server.getAddress().getPort();
 			TravelMapClient client = new TravelMapClient("key", base);

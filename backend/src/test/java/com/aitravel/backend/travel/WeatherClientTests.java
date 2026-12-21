@@ -52,6 +52,33 @@ class WeatherClientTests {
 		assertTrue(response.notice().contains("暂不可用"));
 	}
 
+	@Test
+	void readsOpenWeatherDecimalTemperatures() throws Exception {
+		HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+		try {
+			server.createContext("/weather", exchange ->
+					respond(exchange, "{\"weather\":[{\"main\":\"Clouds\"}],\"main\":{\"temp\":20.4,"
+							+ "\"feels_like\":21.0,\"humidity\":55,\"pressure\":1010},\"wind\":{\"speed\":3.2}}"));
+			server.createContext("/forecast", exchange ->
+					respond(exchange, "{\"list\":[{\"dt_txt\":\"2026-12-21 09:00:00\","
+							+ "\"main\":{\"temp_max\":22.6,\"temp_min\":10.2},\"weather\":[{\"main\":\"Clouds\"}]}]}"));
+			server.start();
+			String base = "http://127.0.0.1:" + server.getAddress().getPort();
+			WeatherClient client = new WeatherClient("openweather", "unused", "",
+					base, "key");
+
+			WeatherResponse response = client.forecast("杭州", 2);
+			assertTrue(response.available());
+			assertEquals(20, response.current().temperature());
+			assertEquals(1, response.forecast().size());
+			assertEquals(23, response.forecast().get(0).maxTemp());
+			assertEquals(10, response.forecast().get(0).minTemp());
+		}
+		finally {
+			server.stop(0);
+		}
+	}
+
 	private static void respond(HttpExchange exchange, String body) throws IOException {
 		byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
 		exchange.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");

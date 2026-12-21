@@ -117,7 +117,9 @@ export function TripDetailPage({ tripId, token, onBack, onOpenNote }: {
           <>
             <p className="trip-weather-now">
               {weather.current.condition} {weather.current.temperature}℃
-              {weather.current.windDirection ? ` · ${weather.current.windDirection}风 ${weather.current.windSpeed}km/h` : ''}
+              {weather.current.windDirection
+                ? ` · ${weather.current.windDirection}${weather.current.windDirection.endsWith('风') ? '' : '风'} ${weather.current.windSpeed}km/h`
+                : ''}
             </p>
             {weather.forecast.length > 0 ? (
               <ul className="trip-weather-forecast">

@@ -1727,7 +1727,8 @@ body {
 }
 
 /* ---- personal favorites ---- */
-.favorite-menu-entry {
+.favorite-menu-entry,
+.trip-menu-entry {
   width: 100%;
   padding: 0;
   border: 0;

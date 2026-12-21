@@ -24,6 +24,8 @@ import tools.jackson.databind.json.JsonMapper;
 public class TripService {
 
 	private static final int MAX_TITLE = 40;
+	private static final int MAX_SOURCE_TITLE = 200;
+	private static final int MAX_SOURCES = 20;
 	private static final int MAX_PLACE = 50;
 	private static final int MAX_ITEM_TITLE = 80;
 	private static final int MAX_ITEM_DETAIL = 500;
@@ -149,8 +151,11 @@ public class TripService {
 		String title = trim(request.title());
 		if (title.isEmpty()) {
 			title = destination + " " + request.days() + " 天行程";
+			if (title.length() > MAX_TITLE) {
+				title = title.substring(0, MAX_TITLE);
+			}
 		}
-		if (title.length() > MAX_TITLE) {
+		else if (title.length() > MAX_TITLE) {
 			throw new IllegalArgumentException("行程标题最多 40 字");
 		}
 		List<TripSaveRequest.DayPlanInput> dayPlans = request.dayPlans();
@@ -206,17 +211,20 @@ public class TripService {
 			tips.add(DEFAULT_TIP);
 		}
 		if (tips.size() > MAX_TIPS) {
-			tips = tips.subList(0, MAX_TIPS);
+			throw new IllegalArgumentException("出行提示最多 5 条");
 		}
 		List<TripSaveRequest.SourceInput> sources = new ArrayList<>();
 		Set<Long> seenNote = new HashSet<>();
 		if (request.sources() != null) {
+			if (request.sources().size() > MAX_SOURCES) {
+				throw new IllegalArgumentException("引用来源最多 20 篇");
+			}
 			for (TripSaveRequest.SourceInput source : request.sources()) {
 				if (source.noteId() == null || source.noteId() < 1 || !seenNote.add(source.noteId())) {
 					continue;
 				}
 				String sourceTitle = trim(source.title());
-				if (sourceTitle.isEmpty() || sourceTitle.length() > MAX_TITLE) {
+				if (sourceTitle.isEmpty() || sourceTitle.length() > MAX_SOURCE_TITLE) {
 					continue;
 				}
 				String city = trim(source.city());

@@ -66,6 +66,27 @@ class TripServiceTests {
 		assertFalse(saved.sources().get(1).available());
 		assertThrows(TripNotFoundException.class, () -> tripService.get(other, saved.id()));
 		assertTrue(tripService.list(other).isEmpty());
+		assertThrows(TripNotFoundException.class, () -> tripService.delete(other, saved.id()));
+		assertEquals(saved.id(), tripService.get(owner, saved.id()).id());
+	}
+
+	@Test
+	void keepsLongSourceTitleAndRejectsTooManyTips() {
+		UUID authUid = UUID.randomUUID();
+		String email = "trip-long-" + authUid + "@example.com";
+		profileService.getOrCreate(authUid, email);
+		String longTitle = "西湖".repeat(40);
+		TripSaveRequest request = new TripSaveRequest("杭州", 1, "步行", null, List.of("核验提示"),
+				List.of(new TripSaveRequest.DayPlanInput(1, List.of(
+						new TripSaveRequest.ItemInput("西湖", "散步", 1L)))),
+				List.of(new TripSaveRequest.SourceInput(1L, longTitle, "杭州")));
+		TripDto saved = tripService.save(authUid, email, request);
+		assertEquals(longTitle, saved.sources().get(0).title());
+
+		TripSaveRequest tooManyTips = new TripSaveRequest("杭州", 1, "步行", null,
+				List.of("1", "2", "3", "4", "5", "6"),
+				request.dayPlans(), List.of());
+		assertThrows(IllegalArgumentException.class, () -> tripService.save(authUid, email, tooManyTips));
 	}
 
 	@Test

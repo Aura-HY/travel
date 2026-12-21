@@ -399,7 +399,7 @@ function TravelShell() {
           initialScroll={detailScroll}
           onBack={closeNote}
           onLogin={openAuth}
-          unavailableBackLabel={tab === 'ai' ? '返回规划' : openedFromFavorites ? '返回收藏' : '返回发现'}
+          unavailableBackLabel={tab === 'ai' ? '返回规划' : openTripId !== null ? '返回行程' : openedFromFavorites ? '返回收藏' : '返回发现'}
           onLikeCountChange={(likeCount) => setLikeUpdate({ id: openNoteId, likeCount })}
           onFavoriteChange={() => setFavoriteRevision((version) => version + 1)}
         />

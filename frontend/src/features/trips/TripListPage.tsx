@@ -41,7 +41,7 @@ export function TripListPage({ token, onBack, onOpenTrip, refreshVersion = 0 }: 
       <p className="eyebrow">MY TRIPS</p>
       <h1>已存行程</h1>
       {error ? <p role="alert" className="interaction-error">{error}</p> : null}
-      {trips === null ? <p className="load-more-state">正在加载…</p> : trips.length === 0 ? (
+      {trips === null ? (error ? null : <p className="load-more-state">正在加载…</p>) : trips.length === 0 ? (
         <div className="empty-state">
           <span className="empty-orb" aria-hidden="true" />
           <h2>还没有保存的行程</h2>

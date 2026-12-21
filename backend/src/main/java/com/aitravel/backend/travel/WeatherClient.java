@@ -49,10 +49,24 @@ public class WeatherClient {
 			return new WeatherResponse("", false, null, List.of(), "请先提供城市");
 		}
 		int safeDays = Math.max(1, Math.min(7, days));
-		if ("openweather".equalsIgnoreCase(provider)) {
-			return openWeather(normalizedCity, safeDays);
+		WeatherResponse primary = "openweather".equalsIgnoreCase(provider)
+				? openWeather(normalizedCity, safeDays) : qweather(normalizedCity, safeDays);
+		if (primary.available()) {
+			return primary;
 		}
-		return qweather(normalizedCity, safeDays);
+		if (!"openweather".equalsIgnoreCase(provider) && !openweatherKey.isEmpty()) {
+			WeatherResponse fallback = openWeather(normalizedCity, safeDays);
+			if (fallback.available()) {
+				return fallback;
+			}
+		}
+		if ("openweather".equalsIgnoreCase(provider) && !qweatherKey.isEmpty()) {
+			WeatherResponse fallback = qweather(normalizedCity, safeDays);
+			if (fallback.available()) {
+				return fallback;
+			}
+		}
+		return primary;
 	}
 
 	private WeatherResponse qweather(String city, int days) {
@@ -65,7 +79,7 @@ public class WeatherClient {
 				return unavailable(city, "未找到该城市，实时天气暂不可用。");
 			}
 			WeatherResponse.CurrentWeather current = fetchCurrent(locationId, city);
-			List<WeatherResponse.DailyWeather> forecast = fetchForecast(locationId, city);
+			List<WeatherResponse.DailyWeather> forecast = fetchForecast(locationId, city, days);
 			return new WeatherResponse(city, true, current, forecast, null);
 		}
 		catch (Exception exception) {
@@ -105,18 +119,30 @@ public class WeatherClient {
 
 	private WeatherResponse.CurrentWeather fetchCurrent(String locationId, String city) throws Exception {
 		String url = host() + "/v7/weather/now?location=" + locationId + "&key=" + qweatherKey;
-		JsonNode now = getJson(url).path("now");
+		JsonNode root = getJson(url);
+		if (!"200".equals(root.path("code").asText())) {
+			throw new IllegalStateException("qweather current error " + root.path("code").asText());
+		}
+		JsonNode now = root.path("now");
 		return new WeatherResponse.CurrentWeather(
 				text(now, "text"), intOrNull(now, "temp"), intOrNull(now, "humidity"),
 				intOrNull(now, "windSpeed"), text(now, "windDir"), text(now, "obsTime"));
 	}
 
-	private List<WeatherResponse.DailyWeather> fetchForecast(String locationId, String city) throws Exception {
-		String url = host() + "/v7/weather/3d?location=" + locationId + "&key=" + qweatherKey;
-		JsonNode daily = getJson(url).path("daily");
+	private List<WeatherResponse.DailyWeather> fetchForecast(String locationId, String city, int days) throws Exception {
+		String period = days <= 3 ? "3d" : "7d";
+		String url = host() + "/v7/weather/" + period + "?location=" + locationId + "&key=" + qweatherKey;
+		JsonNode root = getJson(url);
+		if (!"200".equals(root.path("code").asText())) {
+			throw new IllegalStateException("qweather forecast error " + root.path("code").asText());
+		}
+		JsonNode daily = root.path("daily");
 		List<WeatherResponse.DailyWeather> result = new ArrayList<>();
 		if (daily.isArray()) {
 			for (JsonNode day : daily) {
+				if (result.size() >= days) {
+					break;
+				}
 				result.add(new WeatherResponse.DailyWeather(text(day, "fxDate"),
 						intOrNull(day, "tempMax"), intOrNull(day, "tempMin"), text(day, "textDay")));
 			}
@@ -140,14 +166,16 @@ public class WeatherClient {
 		String url = openweatherBase + "/forecast?q=" + URLEncoder.encode(city, StandardCharsets.UTF_8)
 				+ "&appid=" + openweatherKey + "&units=metric&cnt=" + (days * 8);
 		JsonNode list = getJson(url).path("list");
-		java.util.Map<String, int[]> group = new java.util.LinkedHashMap<>();
+		java.util.Map<String, double[]> group = new java.util.LinkedHashMap<>();
 		java.util.Map<String, String> condition = new java.util.LinkedHashMap<>();
 		if (list.isArray()) {
 			for (JsonNode item : list) {
 				String date = item.path("dt_txt").asText().split(" ")[0];
-				int max = intOrNull(item.path("main"), "temp_max");
-				int min = intOrNull(item.path("main"), "temp_min");
-				int[] range = group.computeIfAbsent(date, key -> new int[] { Integer.MIN_VALUE, Integer.MAX_VALUE });
+				Integer maxValue = intOrNull(item.path("main"), "temp_max");
+				Integer minValue = intOrNull(item.path("main"), "temp_min");
+				int max = maxValue == null ? 0 : maxValue;
+				int min = minValue == null ? 0 : minValue;
+				double[] range = group.computeIfAbsent(date, key -> new double[] { Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY });
 				range[0] = Math.max(range[0], max);
 				range[1] = Math.min(range[1], min);
 				String text = item.path("weather").isArray() && !item.path("weather").isEmpty()
@@ -156,9 +184,9 @@ public class WeatherClient {
 			}
 		}
 		List<WeatherResponse.DailyWeather> result = new ArrayList<>();
-		for (java.util.Map.Entry<String, int[]> entry : group.entrySet()) {
+		for (java.util.Map.Entry<String, double[]> entry : group.entrySet()) {
 			result.add(new WeatherResponse.DailyWeather(entry.getKey(),
-					entry.getValue()[0], entry.getValue()[1], condition.get(entry.getKey())));
+					(int) entry.getValue()[0], (int) entry.getValue()[1], condition.get(entry.getKey())));
 		}
 		return result;
 	}
@@ -191,9 +219,12 @@ public class WeatherClient {
 		if (value.isIntegralNumber()) {
 			return value.asInt();
 		}
+		if (value.isNumber()) {
+			return (int) Math.round(value.asDouble());
+		}
 		if (value.isTextual()) {
 			try {
-				return Integer.parseInt(value.asText());
+				return (int) Math.round(Double.parseDouble(value.asText()));
 			}
 			catch (NumberFormatException exception) {
 				return null;
