@@ -115,7 +115,7 @@ function AiPlaceholder({ token, scope, onApply, active }: {
     <section className="page ai-page" aria-labelledby="ai-title">
       <p className="eyebrow">PLAN IT SLOWLY</p>
       <h1 id="ai-title">AI 规划</h1>
-      <PlanningScopePanel token={token} scope={scope} onApply={onApply} active={active} />
+      {active ? <PlanningScopePanel token={token} scope={scope} onApply={onApply} /> : null}
       <PlanningChat token={token} scope={scope} />
     </section>
   )

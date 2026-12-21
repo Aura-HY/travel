@@ -11,6 +11,8 @@ beforeAll(() => {
 })
 
 beforeEach(() => {
+  api.fetchFavoriteCategories.mockReset()
+  api.fetchFavorites.mockReset()
   api.fetchFavoriteCategories.mockResolvedValue({ allCount: 11, uncategorizedCount: 1, categories: [{ id: 7, name: '杭州', noteCount: 10 }] })
   api.fetchFavorites.mockResolvedValue({ items: Array.from({ length: 11 }, (_, index) => ({ note: { id: index + 1, title: `笔记${index + 1}`, city: '杭州' } })), hasMore: false })
 })

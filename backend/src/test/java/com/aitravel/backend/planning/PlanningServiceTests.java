@@ -38,6 +38,10 @@ class PlanningServiceTests {
 		assertThrows(IllegalArgumentException.class,
 				() -> service.respond("杭州", Map.of("days", 8), Map.of("mode", "normal")));
 		assertThrows(IllegalArgumentException.class,
+				() -> service.respond("杭州", Map.of("days", 2.5), Map.of("mode", "normal")));
+		assertThrows(IllegalArgumentException.class,
+				() -> service.respond("杭州", Map.of(), Map.of("mode", "normal", "extra", 1)));
+		assertThrows(IllegalArgumentException.class,
 				() -> service.respond(" ", Map.of(), Map.of("mode", "normal")));
 	}
 
@@ -97,33 +101,68 @@ class PlanningServiceTests {
 	}
 
 	@Test
+	void updatesChangedFieldAndTreatsOutOfRangeDaysAsMissing() throws Exception {
+		HttpServer server = server();
+		try {
+			server.createContext("/overwrite", exchange -> {
+				exchange.getRequestBody().readAllBytes();
+				respond(exchange, 200, inner("好的", conditions("上海", null, null, null)));
+			});
+			server.createContext("/out-of-range", exchange -> {
+				exchange.getRequestBody().readAllBytes();
+				respond(exchange, 200, inner("好的", conditions(null, 14, null, null)));
+			});
+			server.start();
+			String base = "http://127.0.0.1:" + server.getAddress().getPort();
+
+			PlanningService overwrite = new PlanningService(base + "/overwrite", "test", "test");
+			PlanningService.Response changed = overwrite.respond(
+					"改去上海", Map.of("destination", "杭州", "days", 2),
+					Map.of("mode", "normal"));
+			assertEquals("上海", changed.conditions().get("destination"));
+			assertEquals(2, changed.conditions().get("days"));
+			assertEquals("你希望使用什么交通方式？也可以选择步行和公共交通。", changed.reply());
+
+			PlanningService outOfRange = new PlanningService(base + "/out-of-range", "test", "test");
+			PlanningService.Response tooLong = outOfRange.respond(
+					"两周", Map.of("destination", "杭州"), Map.of("mode", "normal"));
+			assertNull(tooLong.conditions().get("days"));
+			assertEquals("打算旅行几天？首版支持 1–7 天。", tooLong.reply());
+		} finally {
+			server.stop(0);
+		}
+	}
+
+	@Test
 	void keepsModelReplyForWeatherAndConflicts() throws Exception {
 		HttpServer server = server();
 		try {
 			server.createContext("/weather", exchange -> {
 				exchange.getRequestBody().readAllBytes();
-				respond(exchange, 200, inner("实时天气查询暂不可用，请稍后重试。", conditions("杭州", null, null, null)));
+				respond(exchange, 200, inner("实时天气查询暂不可用，请稍后重试。", conditions("杭州", 3, null, null)));
 			});
 			server.createContext("/conflict", exchange -> {
 				exchange.getRequestBody().readAllBytes();
-				respond(exchange, 200, inner("出发日期与 3 天行程有冲突，请确认出发日期。",
-						conditions(null, null, null, null)));
+				respond(exchange, 200, "{\"reply\":\"出发日期和 7 天行程对不上，想怎么调整？\","
+						+ "\"needsConfirmation\":true,\"conditions\":" + conditions(null, null, null, null) + "}");
 			});
 			server.start();
 			String base = "http://127.0.0.1:" + server.getAddress().getPort();
 
 			PlanningService weather = new PlanningService(base + "/weather", "test", "test");
 			PlanningService.Response weatherResponse = weather.respond(
-					"杭州今天天气怎么样", Map.of(), Map.of("mode", "normal"));
+					"杭州未来3天天气怎么样", Map.of("destination", "杭州"), Map.of("mode", "normal"));
 			assertEquals("实时天气查询暂不可用，请稍后重试。", weatherResponse.reply());
 			assertEquals("杭州", weatherResponse.conditions().get("destination"));
+			assertNull(weatherResponse.conditions().get("days"));
 
 			PlanningService conflict = new PlanningService(base + "/conflict", "test", "test");
 			PlanningService.Response conflictResponse = conflict.respond("三天", Map.of(
 					"destination", "杭州", "days", 3, "transport", "高铁", "date", "2026-10-01"),
 					Map.of("mode", "normal"));
-			assertEquals("出发日期与 3 天行程有冲突，请确认出发日期。", conflictResponse.reply());
+			assertEquals("出发日期和 7 天行程对不上，想怎么调整？", conflictResponse.reply());
 			assertEquals("2026-10-01", conflictResponse.conditions().get("date"));
+			assertEquals(3, conflictResponse.conditions().get("days"));
 		} finally {
 			server.stop(0);
 		}
@@ -135,7 +174,8 @@ class PlanningServiceTests {
 		try {
 			server.createContext("/bad-days", exchange -> {
 				exchange.getRequestBody().readAllBytes();
-				respond(exchange, 200, inner("ok", conditions(null, 8, null, null)));
+				respond(exchange, 200, "{\"reply\":\"ok\",\"conditions\":{\"destination\":\"杭州\","
+						+ "\"days\":\"三天\",\"transport\":null,\"date\":null,\"budget\":null,\"interests\":null}}");
 			});
 			server.createContext("/no-conditions", exchange -> {
 				exchange.getRequestBody().readAllBytes();

@@ -29,7 +29,7 @@ public class PlanningService {
 	private static final Set<String> SCOPE_MODES = Set.of("normal", "category", "selected");
 	private static final Pattern WEATHER_INTENT = Pattern.compile("天气|气温|温度|下雨|下雪|晴天|阴天|风力|刮风");
 	private static final Pattern PLANNING_INTENT = Pattern.compile(
-			"规划|行程|安排|攻略|想去|去玩|旅游|旅行|几天|\\d+\\s*天|预算|交通|步行|自驾|高铁|飞机|出发");
+			"规划|行程|安排|攻略|想去|去玩|旅游|旅行|几天|预算|交通|步行|自驾|高铁|飞机|出发");
 	private static final Pattern CONFIRMATION_INTENT = Pattern.compile("冲突|矛盾|不一致|无法同时|请确认|需要确认");
 
 	private final String url;
@@ -57,8 +57,11 @@ public class PlanningService {
 
 	public Response respond(String message, Map<String, Object> conditions, Map<String, Object> scope) {
 		String text = message == null ? "" : message.trim();
-		if (text.isEmpty() || text.length() > 2000) {
+		if (text.isEmpty()) {
 			throw new IllegalArgumentException("请先输入旅行需求");
+		}
+		if (text.length() > 2000) {
+			throw new IllegalArgumentException("旅行需求最多 2000 字");
 		}
 		Map<String, Object> existing = normalizeConditions(conditions);
 		validateScope(scope);
@@ -77,7 +80,7 @@ public class PlanningService {
 							Map.of("role", "system", "content", systemPrompt()),
 							Map.of("role", "user", "content", json.writeValueAsString(
 									Map.of("message", text, "conditions", existing))))));
-			HttpRequest request = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(25))
+			HttpRequest request = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(20))
 					.header("Authorization", "Bearer " + key).header("Content-Type", "application/json")
 					.POST(HttpRequest.BodyPublishers.ofString(payload)).build();
 			HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
@@ -101,15 +104,28 @@ public class PlanningService {
 			if (modelReply.isEmpty() || modelReply.length() > 1000) {
 				throw new IllegalStateException();
 			}
-			Map<String, Object> extracted = readConditions(result.path("conditions"));
+			JsonNode conditionsNode = result.path("conditions");
+			Map<String, Object> extracted = readConditions(conditionsNode);
+			boolean outOfRangeDays = isDaysOutOfRange(conditionsNode.path("days"));
+			JsonNode confirmNode = result.path("needsConfirmation");
+			if (!confirmNode.isMissingNode() && !confirmNode.isNull() && !confirmNode.isBoolean()) {
+				throw new IllegalStateException();
+			}
+			boolean needsConfirmation = confirmNode.isBoolean() && confirmNode.asBoolean();
+			boolean weatherOnly = WEATHER_INTENT.matcher(text).find() && !PLANNING_INTENT.matcher(text).find();
+			if (weatherOnly) {
+				return new Response(modelReply, existing);
+			}
 			Map<String, Object> merged = new LinkedHashMap<>();
 			for (String field : CONDITION_FIELDS) {
 				Object value = extracted.get(field);
+				if ("days".equals(field) && outOfRangeDays) {
+					value = null;
+				}
 				merged.put(field, value != null ? value : existing.get(field));
 			}
 			String reply;
-			if (WEATHER_INTENT.matcher(text).find() && !PLANNING_INTENT.matcher(text).find()
-					|| CONFIRMATION_INTENT.matcher(modelReply).find()) {
+			if (needsConfirmation || CONFIRMATION_INTENT.matcher(modelReply).find()) {
 				reply = modelReply;
 			} else if (merged.get("destination") == null) {
 				reply = "你想去哪个目的地？";
@@ -131,15 +147,20 @@ public class PlanningService {
 
 	private static String systemPrompt() {
 		return "你是旅行需求提取助手。只返回一个 JSON 对象，不要输出 Markdown 或额外文字。"
-				+ "格式：{\"reply\":\"给用户的简短中文回复\",\"conditions\":{"
+				+ "格式：{\"reply\":\"给用户的简短中文回复\",\"needsConfirmation\":false,\"conditions\":{"
 				+ "\"destination\":string|null,\"days\":1到7的整数|null,\"transport\":string|null,"
 				+ "\"date\":string|null,\"budget\":string|null,\"interests\":string|null}}。"
 				+ "conditions 必须包含全部六个字段，未知为 null，不要编造用户未明确提供的信息。"
 				+ "结合输入中的已有 conditions，用户本轮只补充一个字段时保留其他已确认条件；用户明确修改时更新。"
 				+ "单城市、1 到 7 天，交通方式可以是步行和公共交通；只在明确提及时提取日期、预算和兴趣。"
 				+ "不要生成行程，不要编造实时天气；只问天气时 reply 说明实时天气暂不可用，缺城市则请用户补充完整城市名。"
-				+ "节假日等模糊日期先说明你的理解并请用户确认；日期、天数或交通方式有冲突时指出具体冲突并请求确认。"
+				+ "节假日等模糊日期先说明你的理解并请用户确认；日期、天数或交通方式有冲突时指出具体冲突并请求确认；"
+				+ "需要用户确认或澄清时 needsConfirmation 为 true，否则为 false。"
 				+ "缺目的地、天数、交通方式时在 reply 中按该顺序只询问一项。";
+	}
+
+	private static boolean isSmallIntegral(Object value) {
+		return value instanceof Byte || value instanceof Short || value instanceof Integer || value instanceof Long;
 	}
 
 	private static Map<String, Object> normalizeConditions(Map<String, Object> input) {
@@ -160,12 +181,14 @@ public class PlanningService {
 				continue;
 			}
 			if ("days".equals(field)) {
-				if (!(value instanceof Number number)
-						|| value instanceof Double || value instanceof Float
-						|| number.longValue() < 1 || number.longValue() > 7) {
+				if (!isSmallIntegral(value)) {
 					throw new IllegalArgumentException("旅行天数需为 1–7 天");
 				}
-				normalized.put(field, (int) number.longValue());
+				long days = ((Number) value).longValue();
+				if (days < 1 || days > 7) {
+					throw new IllegalArgumentException("旅行天数需为 1–7 天");
+				}
+				normalized.put(field, (int) days);
 			} else if (value instanceof String string) {
 				if (string.length() > 300) {
 					throw new IllegalArgumentException("旅行条件格式不正确");
@@ -198,11 +221,11 @@ public class PlanningService {
 		}
 		if ("category".equals(mode)) {
 			if (scope.size() != 3 || !(scope.get("name") instanceof String name)
-					|| name.isBlank() || name.length() > 20 || !scope.containsKey("id")) {
+					|| name.isBlank() || name.codePointCount(0, name.length()) > 20 || !scope.containsKey("id")) {
 				throw new IllegalArgumentException("资料范围格式不正确");
 			}
 			Object id = scope.get("id");
-			if (id != null && (!(id instanceof Number number) || number.longValue() < 1)) {
+			if (id != null && (!isSmallIntegral(id) || ((Number) id).longValue() < 1)) {
 				throw new IllegalArgumentException("资料范围格式不正确");
 			}
 			return;
@@ -213,7 +236,7 @@ public class PlanningService {
 		}
 		Set<Long> seen = new java.util.HashSet<>();
 		for (Object id : ids) {
-			if (!(id instanceof Number number) || number.longValue() < 1 || !seen.add(number.longValue())) {
+			if (!isSmallIntegral(id) || ((Number) id).longValue() < 1 || !seen.add(((Number) id).longValue())) {
 				throw new IllegalArgumentException("资料范围格式不正确");
 			}
 		}
@@ -231,10 +254,14 @@ public class PlanningService {
 				continue;
 			}
 			if ("days".equals(field)) {
-				if (!value.isIntegralNumber() || value.asInt() < 1 || value.asInt() > 7) {
+				if (!value.isIntegralNumber()) {
 					throw new IllegalStateException();
 				}
-				extracted.put(field, value.asInt());
+				if (isDaysOutOfRange(value)) {
+					extracted.put(field, null);
+				} else {
+					extracted.put(field, value.asInt());
+				}
 			} else {
 				if (!value.isTextual() || value.asText().length() > 300) {
 					throw new IllegalStateException();
@@ -246,12 +273,28 @@ public class PlanningService {
 		return extracted;
 	}
 
+	private static boolean isDaysOutOfRange(JsonNode value) {
+		if (value == null || value.isMissingNode() || value.isNull() || !value.isIntegralNumber()) {
+			return false;
+		}
+		try {
+			java.math.BigInteger days = new java.math.BigInteger(value.asText());
+			return days.compareTo(java.math.BigInteger.ONE) < 0
+					|| days.compareTo(java.math.BigInteger.valueOf(7)) > 0;
+		} catch (NumberFormatException exception) {
+			return true;
+		}
+	}
+
 	private static String stripCodeFence(String content) {
 		String trimmed = content.trim();
 		if (trimmed.startsWith("```")) {
 			int firstLineEnd = trimmed.indexOf('\n');
 			if (firstLineEnd >= 0) {
 				trimmed = trimmed.substring(firstLineEnd + 1);
+			} else {
+				int space = trimmed.indexOf(' ', 3);
+				trimmed = space > 0 ? trimmed.substring(space + 1) : trimmed.substring(3);
 			}
 			if (trimmed.endsWith("```")) {
 				trimmed = trimmed.substring(0, trimmed.length() - 3);

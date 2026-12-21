@@ -10,11 +10,10 @@ export type PlanningScope =
 
 const normalScope: PlanningScope = { mode: 'normal' }
 
-export function PlanningScopePanel({ token, scope, onApply, active = true }: {
+export function PlanningScopePanel({ token, scope, onApply }: {
   token: string
   scope: PlanningScope
   onApply: (scope: PlanningScope) => void
-  active?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<PlanningScope>(scope)
@@ -26,7 +25,6 @@ export function PlanningScopePanel({ token, scope, onApply, active = true }: {
   const [limitNotice, setLimitNotice] = useState(false)
 
   useEffect(() => {
-    if (!active) return
     const controller = new AbortController()
     async function load() {
       const categories = await fetchFavoriteCategories(token, controller.signal)
@@ -53,7 +51,7 @@ export function PlanningScopePanel({ token, scope, onApply, active = true }: {
       }
     })
     return () => controller.abort()
-  }, [token, reload, active])
+  }, [token, reload])
 
   const category = scope.mode === 'category' && scope.id !== null
     ? catalog?.categories.find((item) => item.id === scope.id) : null

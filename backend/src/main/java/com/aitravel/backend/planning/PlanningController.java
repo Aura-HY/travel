@@ -25,6 +25,8 @@ public class PlanningController {
 		return service.respond(request.message(), request.conditions(), request.scope());
 	}
 
-	public record Request(@NotBlank(message = "请先输入旅行需求") @Size(max = 2000) String message,
-			@NotNull Map<String, Object> conditions, @NotNull Map<String, Object> scope) { }
+	public record Request(@NotBlank(message = "请先输入旅行需求")
+			@Size(max = 2000, message = "旅行需求最多 2000 字") String message,
+			@NotNull(message = "旅行条件不能为空") Map<String, Object> conditions,
+			@NotNull(message = "资料范围不能为空") Map<String, Object> scope) { }
 }
