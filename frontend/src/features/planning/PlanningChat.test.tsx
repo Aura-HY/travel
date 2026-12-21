@@ -84,4 +84,184 @@ describe('AI 规划对话', () => {
     expect(await screen.findByText('打算旅行几天？首版支持 1–7 天。')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('button', { name: '发送' })).toBeEnabled())
   })
+
+  it('展示逐日行程、实际引用、补充建议和核验提示', async () => {
+    api.apiFetch.mockResolvedValue({
+      reply: '杭州两天慢游',
+      conditions: nextConditions,
+      kind: 'itinerary',
+      sources: [{ noteId: 1, title: '西湖清晨，从断桥走到苏堤', city: '杭州' }],
+      plan: {
+        destination: '杭州',
+        days: 2,
+        transport: '步行和公共交通',
+        dayPlans: [
+          {
+            day: 1,
+            items: [
+              { title: '西湖清晨', detail: '从断桥出发', noteId: 1 },
+              { title: '午后休息', detail: '找家咖啡店坐下', noteId: null },
+            ],
+          },
+          { day: 2, items: [{ title: '龙井茶山', detail: '轻徒步', noteId: null }] },
+        ],
+      },
+      tips: ['出发前核验开放时间与票价。'],
+      notice: '本轮未直接引用所选资料，以下为通用补充建议。',
+      options: [],
+    })
+    const onOpenNote = vi.fn()
+    render(<PlanningChat token="test-token" scope={{ mode: 'selected', ids: [1] }} onOpenNote={onOpenNote} />)
+
+    fireEvent.change(screen.getByLabelText('旅行需求'), { target: { value: '杭州两天，步行和公共交通' } })
+    fireEvent.click(screen.getByRole('button', { name: '发送' }))
+
+    expect(await screen.findByText('杭州两天慢游')).toBeInTheDocument()
+    expect(screen.getByText('第 1 天')).toBeInTheDocument()
+    expect(screen.getByText('第 2 天')).toBeInTheDocument()
+    expect(screen.getAllByText('补充建议')).toHaveLength(2)
+    expect(screen.getByRole('status')).toHaveTextContent('本轮未直接引用所选资料')
+    expect(screen.getByText('出发前核验开放时间与票价。')).toBeInTheDocument()
+    const citations = screen.getAllByRole('button', { name: '西湖清晨，从断桥走到苏堤' })
+    expect(citations).toHaveLength(2)
+    fireEvent.click(citations[0])
+    await waitFor(() => expect(onOpenNote).toHaveBeenCalledWith(1))
+    expect(screen.getByLabelText('旅行需求')).toHaveValue('')
+  })
+
+  it('无匹配时保留问题并提供三个可操作入口', async () => {
+    api.apiFetch.mockResolvedValue({
+      reply: '所选资料里没有找到相关内容',
+      conditions: emptyConditions,
+      kind: 'no_match',
+      sources: [],
+      plan: null,
+      tips: [],
+      notice: null,
+      options: [
+        { id: 'change_scope', label: '更改资料范围' },
+        { id: 'adjust_question', label: '调整问法' },
+        { id: 'switch_normal', label: '切换普通规划' },
+      ],
+    })
+    const onOpenScope = vi.fn()
+    const onSwitchNormal = vi.fn()
+    render(<PlanningChat token="test-token" scope={{ mode: 'selected', ids: [2] }}
+      onOpenScope={onOpenScope} onSwitchNormal={onSwitchNormal} />)
+
+    const input = screen.getByLabelText('旅行需求')
+    fireEvent.change(input, { target: { value: '西湖清晨从哪段开始走' } })
+    fireEvent.click(screen.getByRole('button', { name: '发送' }))
+
+    expect(await screen.findByText('所选资料里没有找到相关内容')).toBeInTheDocument()
+    expect(input).toHaveValue('西湖清晨从哪段开始走')
+    fireEvent.click(screen.getByRole('button', { name: '更改资料范围' }))
+    expect(onOpenScope).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: '切换普通规划' }))
+    expect(onSwitchNormal).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: '调整问法' }))
+    expect(input).toHaveFocus()
+  })
+
+  it('回答只展示服务端返回的实际引用笔记', async () => {
+    api.apiFetch.mockResolvedValue({
+      reply: '从断桥出发，沿白堤走到苏堤。',
+      conditions: emptyConditions,
+      kind: 'answer',
+      sources: [{ noteId: 1, title: '西湖清晨，从断桥走到苏堤', city: '杭州' }],
+      plan: null,
+      tips: [],
+      notice: null,
+      options: [],
+    })
+    const onOpenNote = vi.fn()
+    render(<PlanningChat token="test-token" scope={{ mode: 'selected', ids: [1] }} onOpenNote={onOpenNote} />)
+
+    fireEvent.change(screen.getByLabelText('旅行需求'), { target: { value: '西湖清晨从哪段开始走' } })
+    fireEvent.click(screen.getByRole('button', { name: '发送' }))
+
+    expect(await screen.findByText('从断桥出发，沿白堤走到苏堤。')).toBeInTheDocument()
+    const cite = screen.getByRole('button', { name: '西湖清晨，从断桥走到苏堤' })
+    fireEvent.click(cite)
+    await waitFor(() => expect(onOpenNote).toHaveBeenCalledWith(1))
+    expect(screen.queryByText(/^第 \d+ 天$/)).not.toBeInTheDocument()
+  })
+
+  it('引用原文不可用时显示原文已不可用且不再跳转', async () => {
+    api.apiFetch.mockResolvedValueOnce({
+      reply: '从断桥出发。',
+      conditions: emptyConditions,
+      kind: 'answer',
+      sources: [{ noteId: 1, title: '西湖清晨，从断桥走到苏堤', city: '杭州', available: false }],
+      plan: null,
+      tips: [],
+      notice: '部分引用的笔记在生成过程中已不可用，请重试。',
+      options: [],
+    })
+    const onOpenNote = vi.fn()
+    render(<PlanningChat token="test-token" scope={{ mode: 'selected', ids: [1] }} onOpenNote={onOpenNote} />)
+
+    fireEvent.change(screen.getByLabelText('旅行需求'), { target: { value: '西湖清晨从哪段开始走' } })
+    fireEvent.click(screen.getByRole('button', { name: '发送' }))
+
+    expect(await screen.findByText('从断桥出发。')).toBeInTheDocument()
+    expect(screen.getAllByText('原文已不可用')).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: '西湖清晨，从断桥走到苏堤' })).not.toBeInTheDocument()
+    expect(onOpenNote).not.toHaveBeenCalled()
+  })
+
+  it('资料范围失效时保留输入并提供重选或切换普通规划入口', async () => {
+    api.apiFetch.mockRejectedValue(
+      new ApiRequestError(409, 'SCOPE_UNAVAILABLE', '所选资料范围中的笔记均不可用，请重新选择或切换普通规划。'),
+    )
+    const onOpenScope = vi.fn()
+    const onSwitchNormal = vi.fn()
+    render(<PlanningChat token="test-token" scope={{ mode: 'selected', ids: [2] }}
+      onOpenScope={onOpenScope} onSwitchNormal={onSwitchNormal} />)
+
+    const input = screen.getByLabelText('旅行需求')
+    fireEvent.change(input, { target: { value: '两天' } })
+    fireEvent.click(screen.getByRole('button', { name: '发送' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('所选资料范围中的笔记均不可用')
+    expect(input).toHaveValue('两天')
+    fireEvent.click(screen.getByRole('button', { name: '更改资料范围' }))
+    expect(onOpenScope).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: '切换普通规划' }))
+    expect(onSwitchNormal).toHaveBeenCalledTimes(1)
+  })
+
+  it('切换资料范围后旧回复保留，新发送沿用已确认条件并携带新范围', async () => {
+    api.apiFetch.mockResolvedValueOnce({
+      reply: '打算旅行几天？首版支持 1–7 天。',
+      conditions: { ...emptyConditions, destination: '杭州' },
+    })
+    const { rerender } = render(<PlanningChat token="test-token" scope={{ mode: 'selected', ids: [1] }} />)
+    const input = screen.getByLabelText('旅行需求')
+    fireEvent.change(input, { target: { value: '想去杭州' } })
+    fireEvent.click(screen.getByRole('button', { name: '发送' }))
+    expect(await screen.findByText('打算旅行几天？首版支持 1–7 天。')).toBeInTheDocument()
+
+    rerender(<PlanningChat token="test-token" scope={{ mode: 'selected', ids: [2] }} />)
+    expect(screen.getByText('想去杭州')).toBeInTheDocument()
+    api.apiFetch.mockResolvedValueOnce({
+      reply: '从断桥出发。',
+      conditions: { ...emptyConditions, destination: '杭州', days: 2 },
+      kind: 'answer',
+      sources: [{ noteId: 2, title: '龙井村的茶山轻徒步', city: '杭州' }],
+      plan: null,
+      tips: [],
+      notice: null,
+      options: [],
+    })
+    fireEvent.change(input, { target: { value: '西湖清晨从哪段开始走' } })
+    fireEvent.click(screen.getByRole('button', { name: '发送' }))
+    expect(await screen.findByText('从断桥出发。')).toBeInTheDocument()
+    expect(api.apiFetch).toHaveBeenCalledTimes(2)
+    expect(api.apiFetch.mock.calls[1][2].body).toEqual({
+      message: '西湖清晨从哪段开始走',
+      conditions: { ...emptyConditions, destination: '杭州' },
+      scope: { mode: 'selected', ids: [2] },
+    })
+  })
 })

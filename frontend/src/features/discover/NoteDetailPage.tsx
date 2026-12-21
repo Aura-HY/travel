@@ -65,13 +65,14 @@ function ActionIcon({ name }: { name: 'heart' | 'comment' | 'bookmark' }) {
   )
 }
 
-export function NoteDetailPage({ noteId, initialScroll = 0, onBack, onLogin, onLikeCountChange, onFavoriteChange }: {
+export function NoteDetailPage({ noteId, initialScroll = 0, onBack, onLogin, onLikeCountChange, onFavoriteChange, unavailableBackLabel = '返回发现' }: {
   noteId: number
   initialScroll?: number
   onBack: () => void
   onLogin: () => void
   onLikeCountChange: (count: number) => void
   onFavoriteChange: () => void
+  unavailableBackLabel?: string
 }) {
   const { session } = useAuth()
   const accessToken = session?.access_token ?? null
@@ -176,7 +177,7 @@ export function NoteDetailPage({ noteId, initialScroll = 0, onBack, onLogin, onL
           <span className="empty-orb" aria-hidden="true" />
           <h2>{error?.unavailable ? '该笔记已不可用' : '笔记加载失败'}</h2>
           <p>{error?.message ?? '请稍后重试'}</p>
-          {error?.unavailable ? <Button type="primary" onClick={onBack}>返回发现</Button> : (
+          {error?.unavailable ? <Button type="primary" onClick={onBack}>{unavailableBackLabel}</Button> : (
             <Button type="primary" onClick={() => { setError(null); setLoading(true); setRetry((value) => value + 1) }}>重新加载</Button>
           )}
         </div>

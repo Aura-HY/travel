@@ -10,7 +10,7 @@ import { FavoritesPage } from './features/favorites/FavoritesPage'
 import type { PlanningCategory } from './features/favorites/FavoritesPage'
 import type { FavoriteCategories } from './lib/favorites'
 import { PlanningScopePanel } from './features/planning/PlanningScope'
-import type { PlanningScope } from './features/planning/PlanningScope'
+import type { PlanningScope, PlanningScopeHandle } from './features/planning/PlanningScope'
 import { PlanningChat } from './features/planning/PlanningChat'
 
 type Tab = 'home' | 'discover' | 'ai' | 'me'
@@ -105,18 +105,35 @@ function LoginPrompt({ message, onLogin }: { message: string; onLogin: () => voi
   )
 }
 
-function AiPlaceholder({ token, scope, onApply, active }: {
+function AiPlaceholder({ token, scope, onApply, active, onOpenNote, favoriteRevision }: {
   token: string
   scope: PlanningScope
   onApply: (scope: PlanningScope) => void
   active: boolean
+  onOpenNote: (noteId: number) => void
+  favoriteRevision: number
 }) {
+  const scopePanelRef = useRef<PlanningScopeHandle>(null)
   return (
     <section className="page ai-page" aria-labelledby="ai-title">
       <p className="eyebrow">PLAN IT SLOWLY</p>
       <h1 id="ai-title">AI 规划</h1>
-      {active ? <PlanningScopePanel token={token} scope={scope} onApply={onApply} /> : null}
-      <PlanningChat token={token} scope={scope} />
+      <PlanningChat
+        token={token}
+        scope={scope}
+        onOpenNote={onOpenNote}
+        onOpenScope={() => scopePanelRef.current?.openSelector()}
+        onSwitchNormal={() => onApply({ mode: 'normal' })}
+        scopeControl={active ? (
+          <PlanningScopePanel
+            ref={scopePanelRef}
+            token={token}
+            scope={scope}
+            onApply={onApply}
+            refreshVersion={favoriteRevision}
+          />
+        ) : null}
+      />
     </section>
   )
 }
@@ -304,7 +321,7 @@ function TravelShell() {
           {tab === 'home' ? (user ? <HomePage onOpenTab={changeTab} onOpenDiscover={openDiscover} /> : (
             <LoginPrompt message="登录后可以管理你的旅程和旅行记录。" onLogin={openAuth} />
           )) : null}
-          {user && session ? <div hidden={tab !== 'ai'}><AiPlaceholder key={user.id} token={session.access_token} scope={planningScope} onApply={setPlanningScope} active={tab === 'ai'} /></div> : tab === 'ai' ? (
+          {user && session ? <div hidden={tab !== 'ai'}><AiPlaceholder key={user.id} token={session.access_token} scope={planningScope} onApply={setPlanningScope} active={tab === 'ai'} onOpenNote={openNote} favoriteRevision={favoriteRevision} /></div> : tab === 'ai' ? (
             <LoginPrompt message="登录后使用 AI 规划，保存属于你的行程。" onLogin={openAuth} />
           ) : null}
           {tab === 'me' ? (user && session ? (favoritesOpen ? <FavoritesPage
@@ -336,6 +353,7 @@ function TravelShell() {
           initialScroll={detailScroll}
           onBack={closeNote}
           onLogin={openAuth}
+          unavailableBackLabel={tab === 'ai' ? '返回规划' : openedFromFavorites ? '返回收藏' : '返回发现'}
           onLikeCountChange={(likeCount) => setLikeUpdate({ id: openNoteId, likeCount })}
           onFavoriteChange={() => setFavoriteRevision((version) => version + 1)}
         />

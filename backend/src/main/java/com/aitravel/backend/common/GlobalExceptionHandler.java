@@ -13,9 +13,14 @@ import org.springframework.web.server.ResponseStatusException;
 public class GlobalExceptionHandler {
 
 	@ExceptionHandler(ResponseStatusException.class)
-	ResponseEntity<ApiError> handleServiceUnavailable(ResponseStatusException exception) {
+	ResponseEntity<ApiError> handleResponseStatus(ResponseStatusException exception) {
+		String code = switch (exception.getStatusCode().value()) {
+			case 409 -> "SCOPE_UNAVAILABLE";
+			case 503 -> "SERVICE_UNAVAILABLE";
+			default -> "REQUEST_FAILED";
+		};
 		return ResponseEntity.status(exception.getStatusCode())
-			.body(ApiError.of("SERVICE_UNAVAILABLE", exception.getReason()));
+			.body(ApiError.of(code, exception.getReason()));
 	}
 
 	@ExceptionHandler(MethodArgumentNotValidException.class)

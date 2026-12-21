@@ -1,7 +1,11 @@
-import { useEffect, useState } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useState } from 'react'
 import { FavoriteDialog } from '../favorites/CategoryPicker'
 import { fetchFavoriteCategories, fetchFavorites } from '../../lib/favorites'
 import type { FavoriteCategories, FavoriteItem } from '../../lib/favorites'
+
+export interface PlanningScopeHandle {
+  openSelector: () => void
+}
 
 export type PlanningScope =
   | { mode: 'normal' }
@@ -10,11 +14,12 @@ export type PlanningScope =
 
 const normalScope: PlanningScope = { mode: 'normal' }
 
-export function PlanningScopePanel({ token, scope, onApply }: {
+export const PlanningScopePanel = forwardRef<PlanningScopeHandle, {
   token: string
   scope: PlanningScope
   onApply: (scope: PlanningScope) => void
-}) {
+  refreshVersion?: number
+}>(function PlanningScopePanel({ token, scope, onApply, refreshVersion = 0 }, ref) {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<PlanningScope>(scope)
   const [catalog, setCatalog] = useState<FavoriteCategories | null>(null)
@@ -51,7 +56,7 @@ export function PlanningScopePanel({ token, scope, onApply }: {
       }
     })
     return () => controller.abort()
-  }, [token, reload])
+  }, [token, reload, refreshVersion])
 
   const category = scope.mode === 'category' && scope.id !== null
     ? catalog?.categories.find((item) => item.id === scope.id) : null
@@ -83,9 +88,16 @@ export function PlanningScopePanel({ token, scope, onApply }: {
     }
   }
 
+  const openSelector = () => {
+    setDraft(scope)
+    setLimitNotice(false)
+    setOpen(true)
+  }
+  useImperativeHandle(ref, () => ({ openSelector }))
+
   return (
     <div className="planning-scope">
-      <button type="button" className="planning-scope-trigger" onClick={() => { setDraft(scope); setLimitNotice(false); setOpen(true) }}>
+      <button type="button" className="planning-scope-trigger" onClick={openSelector}>
         <span>资料范围：{label}</span><span aria-hidden="true">⌄</span>
       </button>
       {loading ? <p role="status">正在检查资料范围…</p> : null}
@@ -123,4 +135,4 @@ export function PlanningScopePanel({ token, scope, onApply }: {
       </FavoriteDialog> : null}
     </div>
   )
-}
+})

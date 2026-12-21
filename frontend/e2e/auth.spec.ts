@@ -364,6 +364,38 @@ test.describe('认证页面（移动端视口）', () => {
     await page.getByRole('button', { name: '发送', exact: true }).click()
     await expect(page.getByRole('alert')).toContainText('规划服务暂不可用')
     await expect(page.getByLabel('旅行需求')).toHaveValue('想去杭州')
+    await page.route('**/api/planning/messages', async (route) => {
+      await route.fulfill({
+        status: 200,
+        json: {
+          reply: '杭州两天慢游',
+          conditions: { destination: '杭州', days: 2, transport: '步行和公共交通', date: null, budget: null, interests: null },
+          kind: 'itinerary',
+          sources: [{ noteId: 1, title, city: '杭州' }],
+          plan: {
+            destination: '杭州',
+            days: 2,
+            transport: '步行和公共交通',
+            dayPlans: [
+              { day: 1, items: [{ title: '西湖清晨', detail: '从断桥出发', noteId: 1 }] },
+              { day: 2, items: [{ title: '自由安排', detail: '慢慢逛', noteId: null }] },
+            ],
+          },
+          tips: ['出发前请核验开放时间与票价。'],
+          notice: null,
+          options: [],
+        },
+      })
+    }, { times: 1 })
+    await page.getByRole('button', { name: '发送', exact: true }).click()
+    await expect(page.getByText('杭州两天慢游')).toBeVisible()
+    await expect(page.getByText('第 1 天')).toBeVisible()
+    await expect(page.getByText('补充建议')).toBeVisible()
+    await page.getByRole('button', { name: title }).first().click()
+    await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible()
+    await page.getByRole('button', { name: '← 返回' }).click()
+    await expect(page.getByText('杭州两天慢游')).toBeVisible()
+    await expect(page.getByText('资料范围：手选 1 篇')).toBeVisible()
     await openFavorites()
     await categoryButton('CityWalk').click()
     await expect(note).toBeVisible()
