@@ -5,10 +5,12 @@ import { PlanningChat } from './PlanningChat'
 import type { PlanningConditions } from './PlanningChat'
 
 const api = vi.hoisted(() => ({ apiFetch: vi.fn() }))
+const tripApi = vi.hoisted(() => ({ saveTrip: vi.fn() }))
 vi.mock('../../lib/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../lib/api')>()
   return { ...actual, apiFetch: api.apiFetch }
 })
+vi.mock('../../lib/trips', () => tripApi)
 
 const emptyConditions: PlanningConditions = {
   destination: null, days: null, transport: null, date: null, budget: null, interests: null,
@@ -17,6 +19,7 @@ const nextConditions: PlanningConditions = { ...emptyConditions, destination: '�
 
 beforeEach(() => {
   api.apiFetch.mockReset()
+  tripApi.saveTrip.mockReset()
 })
 
 describe('AI 规划对话', () => {
@@ -288,5 +291,45 @@ describe('AI 规划对话', () => {
       conditions: { ...emptyConditions, destination: '杭州' },
       scope: { mode: 'selected', ids: [2] },
     })
+  })
+
+  it('保存行程后调用保存接口并打开详情', async () => {
+    api.apiFetch.mockResolvedValue({
+      reply: '杭州两天慢游',
+      conditions: nextConditions,
+      kind: 'itinerary',
+      sources: [{ noteId: 1, title: '西湖清晨，从断桥走到苏堤', city: '杭州' }],
+      plan: {
+        destination: '杭州',
+        days: 2,
+        transport: '步行和公共交通',
+        dayPlans: [
+          { day: 1, items: [{ title: '西湖清晨', detail: '从断桥出发', noteId: 1 }] },
+          { day: 2, items: [{ title: '自由安排', detail: '慢慢逛', noteId: null }] },
+        ],
+      },
+      tips: ['出发前核验开放时间与票价。'],
+      notice: null,
+      options: [],
+    })
+    tripApi.saveTrip.mockResolvedValue({ id: 42 })
+    const onOpenTrip = vi.fn()
+    render(<PlanningChat token="test-token" scope={{ mode: 'normal' }} onOpenTrip={onOpenTrip} />)
+
+    fireEvent.change(screen.getByLabelText('旅行需求'), { target: { value: '杭州两天，步行和公共交通' } })
+    fireEvent.click(screen.getByRole('button', { name: '发送' }))
+    expect(await screen.findByText('杭州两天慢游')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '保存行程' }))
+
+    await waitFor(() => expect(tripApi.saveTrip).toHaveBeenCalledTimes(1))
+    expect(tripApi.saveTrip).toHaveBeenCalledWith('test-token', expect.objectContaining({
+      destination: '杭州',
+      days: 2,
+      transport: '步行和公共交通',
+      tips: ['出发前核验开放时间与票价。'],
+      sources: [{ noteId: 1, title: '西湖清晨，从断桥走到苏堤', city: '杭州' }],
+    }))
+    expect(onOpenTrip).toHaveBeenCalledWith(42)
+    expect(await screen.findByRole('button', { name: '已保存' })).toBeDisabled()
   })
 })

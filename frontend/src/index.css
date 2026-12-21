@@ -97,6 +97,43 @@
 .planning-option:hover, .planning-option:focus-visible { border-color: var(--color-grass); }
 .planning-scope-slot .planning-scope { margin: 14px 0 0; }
 .planning-error-block { display: grid; gap: 8px; }
+.planning-save { margin-top: 12px; }
+.planning-save .primary-button { min-height: 44px; }
+
+/* ---- 已存行程 ---- */
+.trip-list-page h1 { margin: 6px 0 18px; }
+.trip-back { margin: 0 0 8px; }
+.trip-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.trip-card { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--color-line); border-radius: 18px; background: var(--color-surface); }
+.trip-card-main h2 { margin: 0 0 4px; font-size: 1.02rem; }
+.trip-card-main p { margin: 0 0 4px; color: var(--color-muted); }
+.trip-card-main small { color: var(--color-muted); }
+.trip-card-actions { display: flex; gap: 8px; }
+.trip-card-actions .primary-button, .trip-card-actions .secondary-button { min-height: 44px; }
+
+.trip-detail-page .trip-head h1 { margin: 4px 0 12px; }
+.trip-meta { display: flex; flex-wrap: wrap; gap: 6px; }
+.trip-meta span { padding: 4px 10px; border: 1px solid var(--color-line); border-radius: 999px; background: var(--color-sky-soft); font-size: .82rem; }
+.trip-day-tabs { display: flex; gap: 8px; overflow-x: auto; margin: 18px 0 12px; padding-bottom: 4px; }
+.trip-day-tab { min-height: 40px; padding: 8px 14px; border: 1px solid var(--color-line); border-radius: 999px; background: var(--color-surface); color: var(--color-ink); font: inherit; white-space: nowrap; cursor: pointer; }
+.trip-day-tab--active { background: var(--color-grass-soft); border-color: var(--color-grass); }
+.trip-map-card { margin: 14px 0; padding: 14px 16px; border-radius: 16px; background: var(--color-surface); border: 1px solid var(--color-line); }
+.trip-map-card h2 { margin: 0 0 6px; font-size: .95rem; }
+.trip-map-card p { margin: 0 0 10px; color: var(--color-muted); font-size: .88rem; }
+.trip-map-points { display: grid; gap: 6px; margin: 0; padding-left: 20px; color: var(--color-muted); }
+.trip-day { margin: 14px 0; }
+.trip-day h2 { margin: 0 0 8px; font-size: .95rem; }
+.trip-day-items { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.trip-day-item { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--color-line); border-radius: 16px; background: var(--color-surface); }
+.trip-day-item p { margin: 4px 0 0; color: var(--color-muted); font-size: .88rem; }
+.trip-weather { margin: 18px 0; padding: 14px 16px; border-radius: 16px; background: var(--color-sky-soft); }
+.trip-weather h2 { margin: 0 0 6px; font-size: .95rem; }
+.trip-weather-now { margin: 0 0 6px; font-weight: 600; }
+.trip-weather-forecast { display: grid; gap: 4px; margin: 0; padding-left: 20px; color: var(--color-muted); }
+.trip-tips { margin: 18px 0; }
+.trip-tips h2 { margin: 0 0 6px; font-size: .95rem; }
+.trip-tips ul { margin: 0; padding-left: 20px; color: var(--color-muted); display: grid; gap: 4px; }
+.interaction-warn { color: var(--color-muted); }
 
 * {
   box-sizing: border-box;

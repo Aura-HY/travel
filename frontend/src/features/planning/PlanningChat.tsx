@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { apiFetch, ApiRequestError } from '../../lib/api'
 import { fetchNoteDetail } from '../../lib/notes'
+import { saveTrip } from '../../lib/trips'
 import type { PlanningScope } from './PlanningScope'
 
 export interface PlanningConditions {
@@ -52,6 +53,7 @@ interface PlanningMessage {
   tips?: string[]
   notice?: string | null
   options?: PlanningOption[]
+  saved?: boolean
 }
 
 interface PlanningResponse {
@@ -69,13 +71,14 @@ const emptyConditions: PlanningConditions = {
   destination: null, days: null, transport: null, date: null, budget: null, interests: null,
 }
 
-export function PlanningChat({ token, scope, onOpenNote, onOpenScope, onSwitchNormal, scopeControl }: {
+export function PlanningChat({ token, scope, onOpenNote, onOpenScope, onSwitchNormal, scopeControl, onOpenTrip }: {
   token: string
   scope: PlanningScope
   onOpenNote?: (noteId: number) => void
   onOpenScope?: () => void
   onSwitchNormal?: () => void
   scopeControl?: ReactNode
+  onOpenTrip?: (tripId: number) => void
 }) {
   const [messages, setMessages] = useState<PlanningMessage[]>([])
   const [conditions, setConditions] = useState(emptyConditions)
@@ -84,6 +87,7 @@ export function PlanningChat({ token, scope, onOpenNote, onOpenScope, onSwitchNo
   const [errorOptions, setErrorOptions] = useState<PlanningOption[] | null>(null)
   const [unavailableIds, setUnavailableIds] = useState<Set<number>>(new Set())
   const [pending, setPending] = useState(false)
+  const [savingIndex, setSavingIndex] = useState<number | null>(null)
   const pendingRef = useRef(false)
   const activeRequest = useRef<AbortController | null>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -171,6 +175,31 @@ export function PlanningChat({ token, scope, onOpenNote, onOpenScope, onSwitchNo
     }
   }
 
+  const saveMessage = async (message: PlanningMessage, index: number) => {
+    if (!message.plan || message.saved) return
+    setSavingIndex(index)
+    setError(null)
+    try {
+      const trip = await saveTrip(token, {
+        destination: message.plan.destination ?? '',
+        days: message.plan.days,
+        transport: message.plan.transport ?? '',
+        tips: message.tips ?? [],
+        dayPlans: message.plan.dayPlans,
+        sources: (message.sources ?? []).map((source) => ({
+          noteId: source.noteId, title: source.title, city: source.city,
+        })),
+      })
+      setMessages((current) => current.map((item, itemIndex) =>
+        itemIndex === index ? { ...item, saved: true } : item))
+      onOpenTrip?.(trip.id)
+    } catch (reason) {
+      setError(reason instanceof ApiRequestError ? reason.message : '保存行程失败，请重试')
+    } finally {
+      setSavingIndex(null)
+    }
+  }
+
   return (
     <div className="planning-chat">
       <div className="planning-messages" aria-live="polite">
@@ -230,6 +259,15 @@ export function PlanningChat({ token, scope, onOpenNote, onOpenScope, onSwitchNo
                       </ul>
                     </section>
                   ))}
+                </div>
+              ) : null}
+              {message.plan ? (
+                <div className="planning-save">
+                  <button type="button" className="primary-button"
+                    disabled={message.saved || savingIndex === index}
+                    onClick={() => void saveMessage(message, index)}>
+                    {message.saved ? '已保存' : savingIndex === index ? '保存中…' : '保存行程'}
+                  </button>
                 </div>
               ) : null}
               {message.tips && message.tips.length > 0 ? (

@@ -1,0 +1,102 @@
+import { apiFetch } from './api'
+
+export interface TripItem {
+  title: string
+  detail: string
+  noteId: number | null
+}
+
+export interface TripDay {
+  day: number
+  items: TripItem[]
+}
+
+export interface TripPlan {
+  destination: string
+  days: number
+  transport: string
+  tips: string[]
+  dayPlans: TripDay[]
+}
+
+export interface TripSource {
+  noteId: number
+  title: string
+  city: string | null
+  available: boolean
+}
+
+export interface TripDetail {
+  id: number
+  title: string
+  destination: string
+  days: number
+  transport: string
+  plan: TripPlan
+  sources: TripSource[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface TripSummary {
+  id: number
+  title: string
+  destination: string
+  days: number
+  transport: string
+  updatedAt: string
+  sourceCount: number
+}
+
+export interface WeatherCurrent {
+  condition: string | null
+  temperature: number | null
+  humidity: number | null
+  windSpeed: number | null
+  windDirection: string | null
+  updateTime: string | null
+}
+
+export interface WeatherDaily {
+  date: string
+  maxTemp: number | null
+  minTemp: number | null
+  condition: string | null
+}
+
+export interface WeatherResponse {
+  city: string
+  available: boolean
+  current: WeatherCurrent | null
+  forecast: WeatherDaily[]
+  notice: string | null
+}
+
+export interface SaveTripInput {
+  destination: string
+  days: number
+  transport: string
+  tips: string[]
+  dayPlans: TripDay[]
+  sources: Array<{ noteId: number; title: string; city: string | null }>
+}
+
+export function fetchTrips(token: string): Promise<TripSummary[]> {
+  return apiFetch<TripSummary[]>('/trips', token)
+}
+
+export function fetchTrip(id: number, token: string): Promise<TripDetail> {
+  return apiFetch<TripDetail>(`/trips/${id}`, token)
+}
+
+export function saveTrip(token: string, input: SaveTripInput): Promise<TripDetail> {
+  return apiFetch<TripDetail>('/trips', token, { method: 'POST', body: input })
+}
+
+export function deleteTrip(token: string, id: number): Promise<void> {
+  return apiFetch<void>(`/trips/${id}`, token, { method: 'DELETE' })
+}
+
+export function fetchWeather(city: string, days: number, token: string): Promise<WeatherResponse> {
+  return apiFetch<WeatherResponse>(`/weather?city=${encodeURIComponent(city)}&days=${days}`, token)
+}

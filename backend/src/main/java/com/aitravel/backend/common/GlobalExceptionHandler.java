@@ -48,4 +48,10 @@ public class GlobalExceptionHandler {
 		return ResponseEntity.status(HttpStatus.NOT_FOUND)
 			.body(ApiError.of("FAVORITE_NOT_FOUND", exception.getMessage()));
 	}
+
+	@ExceptionHandler(com.aitravel.backend.travel.TripNotFoundException.class)
+	ResponseEntity<ApiError> handleTripNotFound(com.aitravel.backend.travel.TripNotFoundException exception) {
+		return ResponseEntity.status(HttpStatus.NOT_FOUND)
+			.body(ApiError.of("TRIP_NOT_FOUND", exception.getMessage()));
+	}
 }
