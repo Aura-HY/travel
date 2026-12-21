@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { apiFetch, ApiRequestError } from '../../lib/api'
+import { fetchHistorySession } from '../../lib/history'
+import type { HistorySession } from '../../lib/history'
 import { fetchNoteDetail } from '../../lib/notes'
 import { saveTrip } from '../../lib/trips'
 import type { PlanningScope } from './PlanningScope'
@@ -54,6 +56,7 @@ interface PlanningMessage {
   notice?: string | null
   options?: PlanningOption[]
   saved?: boolean
+  usedPreference?: boolean
 }
 
 interface PlanningResponse {
@@ -65,13 +68,16 @@ interface PlanningResponse {
   tips?: string[]
   notice?: string | null
   options?: PlanningOption[]
+  sessionId?: number | null
+  title?: string | null
+  usedPreference?: boolean
 }
 
 const emptyConditions: PlanningConditions = {
   destination: null, days: null, transport: null, date: null, budget: null, interests: null,
 }
 
-export function PlanningChat({ token, scope, onOpenNote, onOpenScope, onSwitchNormal, scopeControl, onOpenTrip }: {
+export function PlanningChat({ token, scope, onOpenNote, onOpenScope, onSwitchNormal, scopeControl, onOpenTrip, sessionId }: {
   token: string
   scope: PlanningScope
   onOpenNote?: (noteId: number) => void
@@ -79,6 +85,7 @@ export function PlanningChat({ token, scope, onOpenNote, onOpenScope, onSwitchNo
   onSwitchNormal?: () => void
   scopeControl?: ReactNode
   onOpenTrip?: (tripId: number) => void
+  sessionId?: number | null
 }) {
   const [messages, setMessages] = useState<PlanningMessage[]>([])
   const [conditions, setConditions] = useState(emptyConditions)
@@ -88,11 +95,32 @@ export function PlanningChat({ token, scope, onOpenNote, onOpenScope, onSwitchNo
   const [unavailableIds, setUnavailableIds] = useState<Set<number>>(new Set())
   const [pending, setPending] = useState(false)
   const [savingIndex, setSavingIndex] = useState<number | null>(null)
+  const sessionRef = useRef<number | null>(null)
   const pendingRef = useRef(false)
   const activeRequest = useRef<AbortController | null>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => () => activeRequest.current?.abort(), [])
+
+  useEffect(() => {
+    if (sessionId === null || sessionId === undefined || sessionRef.current === sessionId) return
+    const controller = new AbortController()
+    fetchHistorySession(sessionId, token)
+      .then((session) => {
+        if (controller.signal.aborted) return
+        sessionRef.current = session.id
+        setMessages(historyMessages(session))
+        setConditions(historyConditions(session.conditions))
+        setDraft('')
+        setError(null)
+      })
+      .catch((reason) => {
+        if (!controller.signal.aborted) {
+          setError(reason instanceof ApiRequestError ? reason.message : '历史会话加载失败，请重试')
+        }
+      })
+    return () => controller.abort()
+  }, [sessionId, token])
 
   const send = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -111,8 +139,9 @@ export function PlanningChat({ token, scope, onOpenNote, onOpenScope, onSwitchNo
     const timeout = window.setTimeout(() => controller.abort(), 90_000)
     try {
       const response = await apiFetch<PlanningResponse>('/planning/messages', token, {
-        method: 'POST', body: { message: content, conditions, scope }, signal: controller.signal,
+        method: 'POST', body: { message: content, conditions, scope, sessionId: sessionRef.current }, signal: controller.signal,
       })
+      if (response.sessionId) sessionRef.current = response.sessionId
       const assistant: PlanningMessage = {
         role: 'assistant',
         content: response.reply,
@@ -122,6 +151,7 @@ export function PlanningChat({ token, scope, onOpenNote, onOpenScope, onSwitchNo
         tips: response.tips ?? [],
         notice: response.notice ?? null,
         options: response.options ?? [],
+        usedPreference: response.usedPreference === true,
       }
       setMessages((current) => [...current, { role: 'user', content }, assistant])
       setConditions(response.conditions)
@@ -209,6 +239,7 @@ export function PlanningChat({ token, scope, onOpenNote, onOpenScope, onSwitchNo
           ) : (
             <div className={`planning-message planning-message--assistant${message.plan ? ' planning-message--plan' : ''}`} key={index}>
               <p className="planning-reply">{message.content}</p>
+              {message.usedPreference ? <span className="preference-used">已使用旅行偏好</span> : null}
               {message.notice ? <p className="planning-notice" role="status">{message.notice}</p> : null}
               {message.sources && message.sources.length > 0 ? (
                 <div className="planning-sources" aria-label="引用资料">
@@ -314,4 +345,39 @@ export function PlanningChat({ token, scope, onOpenNote, onOpenScope, onSwitchNo
       </form>
     </div>
   )
+}
+
+function historyConditions(values: Record<string, unknown>): PlanningConditions {
+  return {
+    destination: stringValue(values.destination),
+    days: typeof values.days === 'number' ? values.days : null,
+    transport: stringValue(values.transport),
+    date: stringValue(values.date),
+    budget: stringValue(values.budget),
+    interests: stringValue(values.interests),
+  }
+}
+
+function stringValue(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() ? value : null
+}
+
+function historyMessages(session: HistorySession): PlanningMessage[] {
+  return session.messages.map((message) => {
+    if (message.role === 'user') {
+      return { role: 'user', content: message.content }
+    }
+    const payload = (message.payload ?? {}) as Partial<PlanningResponse>
+    return {
+      role: 'assistant',
+      content: message.content,
+      kind: payload.kind ?? message.kind ?? undefined,
+      sources: payload.sources ?? [],
+      plan: payload.plan ?? null,
+      tips: payload.tips ?? [],
+      notice: payload.notice ?? null,
+      options: payload.options ?? [],
+      usedPreference: payload.usedPreference === true,
+    }
+  })
 }

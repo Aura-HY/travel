@@ -54,4 +54,10 @@ public class GlobalExceptionHandler {
 		return ResponseEntity.status(HttpStatus.NOT_FOUND)
 			.body(ApiError.of("TRIP_NOT_FOUND", exception.getMessage()));
 	}
+
+	@ExceptionHandler(com.aitravel.backend.history.HistoryNotFoundException.class)
+	ResponseEntity<ApiError> handleHistoryNotFound(com.aitravel.backend.history.HistoryNotFoundException exception) {
+		return ResponseEntity.status(HttpStatus.NOT_FOUND)
+			.body(ApiError.of("HISTORY_NOT_FOUND", exception.getMessage()));
+	}
 }

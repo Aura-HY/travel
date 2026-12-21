@@ -134,6 +134,25 @@
 .trip-tips h2 { margin: 0 0 6px; font-size: .95rem; }
 .trip-tips ul { margin: 0; padding-left: 20px; color: var(--color-muted); display: grid; gap: 4px; }
 .interaction-warn { color: var(--color-muted); }
+.preference-used { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 999px; background: var(--color-grass-soft); color: var(--color-muted); font-size: .76rem; }
+
+/* ---- 规划历史与偏好 ---- */
+.history-page h1 { margin: 6px 0 18px; }
+.preference-card { margin: 0 0 20px; padding: 16px; border: 1px solid var(--color-line); border-radius: 18px; background: var(--color-surface); }
+.preference-card h2 { margin: 0 0 6px; font-size: .98rem; }
+.preference-help { margin: 0 0 10px; color: var(--color-muted); font-size: .86rem; }
+.preference-toggle { display: flex; gap: 8px; align-items: center; min-height: 44px; font-size: .9rem; }
+.preference-card textarea { width: 100%; margin: 8px 0 10px; padding: 10px 12px; border: 1px solid var(--color-line); border-radius: 14px; font: inherit; resize: vertical; }
+.history-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+.history-heading h2 { margin: 0; font-size: 1rem; }
+.history-heading .secondary-button { min-height: 40px; }
+.history-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.history-card { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--color-line); border-radius: 16px; background: var(--color-surface); }
+.history-card h3 { margin: 0 0 4px; font-size: 1rem; overflow-wrap: anywhere; }
+.history-card p { margin: 0 0 4px; color: var(--color-muted); font-size: .88rem; }
+.history-card small { color: var(--color-muted); }
+.history-actions { display: flex; gap: 8px; }
+.history-actions .primary-button, .history-actions .secondary-button { min-height: 44px; }
 
 * {
   box-sizing: border-box;
@@ -1728,7 +1747,8 @@ body {
 
 /* ---- personal favorites ---- */
 .favorite-menu-entry,
-.trip-menu-entry {
+.trip-menu-entry,
+.history-menu-entry {
   width: 100%;
   padding: 0;
   border: 0;

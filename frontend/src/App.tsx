@@ -14,6 +14,7 @@ import type { PlanningScope, PlanningScopeHandle } from './features/planning/Pla
 import { PlanningChat } from './features/planning/PlanningChat'
 import { TripListPage } from './features/trips/TripListPage'
 import { TripDetailPage } from './features/trips/TripDetailPage'
+import { HistoryPage } from './features/history/HistoryPage'
 
 type Tab = 'home' | 'discover' | 'ai' | 'me'
 
@@ -107,7 +108,7 @@ function LoginPrompt({ message, onLogin }: { message: string; onLogin: () => voi
   )
 }
 
-function AiPlaceholder({ token, scope, onApply, active, onOpenNote, favoriteRevision, onOpenTrip }: {
+function AiPlaceholder({ token, scope, onApply, active, onOpenNote, favoriteRevision, onOpenTrip, sessionId }: {
   token: string
   scope: PlanningScope
   onApply: (scope: PlanningScope) => void
@@ -115,6 +116,7 @@ function AiPlaceholder({ token, scope, onApply, active, onOpenNote, favoriteRevi
   onOpenNote: (noteId: number) => void
   favoriteRevision: number
   onOpenTrip: (tripId: number) => void
+  sessionId: number | null
 }) {
   const scopePanelRef = useRef<PlanningScopeHandle>(null)
   return (
@@ -128,6 +130,7 @@ function AiPlaceholder({ token, scope, onApply, active, onOpenNote, favoriteRevi
         onOpenScope={() => scopePanelRef.current?.openSelector()}
         onSwitchNormal={() => onApply({ mode: 'normal' })}
         onOpenTrip={onOpenTrip}
+        sessionId={sessionId}
         scopeControl={active ? (
           <PlanningScopePanel
             ref={scopePanelRef}
@@ -142,7 +145,11 @@ function AiPlaceholder({ token, scope, onApply, active, onOpenNote, favoriteRevi
   )
 }
 
-function MePage({ onOpenFavorites, onOpenTrips }: { onOpenFavorites: () => void; onOpenTrips: () => void }) {
+function MePage({ onOpenFavorites, onOpenTrips, onOpenHistory }: {
+  onOpenFavorites: () => void
+  onOpenTrips: () => void
+  onOpenHistory: () => void
+}) {
   const { user, profile, loading, signOut, saveNickname } = useAuth()
   const [nickname, setNickname] = useState(profile?.nickname ?? '')
   const [syncedNickname, setSyncedNickname] = useState<string | null>(null)
@@ -202,6 +209,10 @@ function MePage({ onOpenFavorites, onOpenTrips }: { onOpenFavorites: () => void;
           <span>我的旅程</span>
           <small>已存行程 ›</small>
         </button>
+        <button type="button" className="menu-row history-menu-entry" onClick={onOpenHistory}>
+          <span>规划历史与偏好</span>
+          <small>会话与偏好 ›</small>
+        </button>
         <button type="button" className="menu-row favorite-menu-entry" onClick={onOpenFavorites}>
           <span>我的收藏</span>
           <small>旅行灵感知识库 ›</small>
@@ -237,6 +248,9 @@ function TravelShell() {
   const [planningScope, setPlanningScope] = useState<PlanningScope>({ mode: 'normal' })
   const [openTripId, setOpenTripId] = useState<number | null>(null)
   const [tripsOpen, setTripsOpen] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [planningSessionId, setPlanningSessionId] = useState<number | null>(null)
+  const [planningSessionKey, setPlanningSessionKey] = useState(0)
   const [tripRevision, setTripRevision] = useState(0)
   const tripScroll = useRef(0)
   const restoreTripScroll = useRef(false)
@@ -249,6 +263,9 @@ function TravelShell() {
     setPlanningScope({ mode: 'normal' })
     setTripsOpen(false)
     setOpenTripId(null)
+    setHistoryOpen(false)
+    setPlanningSessionId(null)
+    setPlanningSessionKey((value) => value + 1)
     if (openedFromFavorites) {
       setOpenNoteId(null)
       setOpenedFromFavorites(false)
@@ -311,13 +328,46 @@ function TravelShell() {
   const openFavorites = () => {
     if (!userId) return
     setFavoriteOwnerId(userId)
+    setTripsOpen(false)
+    setHistoryOpen(false)
     window.scrollTo(0, 0)
   }
 
   const openTrips = () => {
     if (!userId) return
     setFavoriteOwnerId(null)
+    setHistoryOpen(false)
     setTripsOpen(true)
+    window.scrollTo(0, 0)
+  }
+
+  const openHistory = () => {
+    if (!userId) return
+    setFavoriteOwnerId(null)
+    setTripsOpen(false)
+    setHistoryOpen(true)
+    window.scrollTo(0, 0)
+  }
+
+  const closeHistory = () => setHistoryOpen(false)
+
+  const openHistorySession = (id: number) => {
+    setPlanningSessionId(id)
+    setPlanningSessionKey((value) => value + 1)
+    setHistoryOpen(false)
+    setFavoriteOwnerId(null)
+    setTripsOpen(false)
+    setTab('ai')
+    window.scrollTo(0, 0)
+  }
+
+  const newPlanningSession = () => {
+    setPlanningSessionId(null)
+    setPlanningSessionKey((value) => value + 1)
+    setHistoryOpen(false)
+    setFavoriteOwnerId(null)
+    setTripsOpen(false)
+    setTab('ai')
     window.scrollTo(0, 0)
   }
 
@@ -361,10 +411,16 @@ function TravelShell() {
           {tab === 'home' ? (user ? <HomePage onOpenTab={changeTab} onOpenDiscover={openDiscover} /> : (
             <LoginPrompt message="登录后可以管理你的旅程和旅行记录。" onLogin={openAuth} />
           )) : null}
-          {user && session ? <div hidden={tab !== 'ai'}><AiPlaceholder key={user.id} token={session.access_token} scope={planningScope} onApply={setPlanningScope} active={tab === 'ai'} onOpenNote={openNote} favoriteRevision={favoriteRevision} onOpenTrip={openTrip} /></div> : tab === 'ai' ? (
+          {user && session ? <div hidden={tab !== 'ai'}><AiPlaceholder key={`${user.id}:${planningSessionKey}`} token={session.access_token} scope={planningScope} onApply={setPlanningScope} active={tab === 'ai'} onOpenNote={openNote} favoriteRevision={favoriteRevision} onOpenTrip={openTrip} sessionId={planningSessionId} /></div> : tab === 'ai' ? (
             <LoginPrompt message="登录后使用 AI 规划，保存属于你的行程。" onLogin={openAuth} />
           ) : null}
-          {tab === 'me' ? (user && session ? (tripsOpen ? <TripListPage
+          {tab === 'me' ? (user && session ? (historyOpen ? <HistoryPage
+            key={user.id}
+            token={session.access_token}
+            onBack={closeHistory}
+            onOpenSession={openHistorySession}
+            onNewSession={newPlanningSession}
+          /> : tripsOpen ? <TripListPage
             key={user.id}
             token={session.access_token}
             refreshVersion={tripRevision}
@@ -379,7 +435,7 @@ function TravelShell() {
             onDiscover={() => openDiscover()}
             onUseCategory={useCategory}
             onCategories={syncPlanningCategory}
-          /> : <MePage key={user.id} onOpenFavorites={openFavorites} onOpenTrips={openTrips} />) : (
+          /> : <MePage key={user.id} onOpenFavorites={openFavorites} onOpenTrips={openTrips} onOpenHistory={openHistory} />) : (
             <LoginPrompt message="登录后查看收藏、发布和旅行偏好。" onLogin={openAuth} />
           )) : null}
         </div>

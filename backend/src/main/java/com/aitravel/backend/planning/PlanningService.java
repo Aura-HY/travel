@@ -82,6 +82,11 @@ public class PlanningService {
 	}
 
 	public Response respond(UUID authUid, String message, Map<String, Object> conditions, Map<String, Object> scope) {
+		return respond(authUid, message, conditions, scope, null);
+	}
+
+	public Response respond(UUID authUid, String message, Map<String, Object> conditions,
+			Map<String, Object> scope, String preference) {
 		String text = message == null ? "" : message.trim();
 		if (text.isEmpty()) {
 			throw new IllegalArgumentException("请先输入旅行需求");
@@ -108,6 +113,7 @@ public class PlanningService {
 			throw unavailable();
 		}
 		boolean favoriteScope = !"normal".equals(scope.get("mode"));
+		String preferenceText = preference == null ? "" : preference.trim();
 		boolean weatherOnly = WEATHER_INTENT.matcher(text).find() && !PLANNING_INTENT.matcher(text).find();
 		if (weatherOnly) {
 			return messageResponse("实时天气查询暂不可用，建议出行前查看天气应用，并据此调整室内外安排。",
@@ -126,7 +132,8 @@ public class PlanningService {
 				if (candidates.isEmpty()) {
 					return noMatchResponse(questionConditions, resolved.notice());
 				}
-				JsonNode answer = callChat(answerPrompt(), planRequestPayload(text, questionConditions, candidates));
+				JsonNode answer = callChat(answerPrompt(),
+						planRequestPayload(text, questionConditions, candidates, preferenceText));
 				return readAnswerResponse(answer, questionConditions, candidates, resolved.notice(), authUid, scope);
 			}
 			catch (InterruptedException exception) {
@@ -141,7 +148,8 @@ public class PlanningService {
 			}
 		}
 		try {
-			JsonNode result = callChat(systemPrompt(), Map.of("message", text, "conditions", existing));
+			JsonNode result = callChat(systemPrompt(),
+					Map.of("message", text, "conditions", existing, "preference", preferenceText));
 			String modelReply = requiredText(result.path("reply"), 1000);
 			JsonNode conditionsNode = result.path("conditions");
 			Map<String, Object> extracted = readConditions(conditionsNode);
@@ -167,7 +175,7 @@ public class PlanningService {
 					return messageResponse(nextQuestion(merged), merged, resolved.notice());
 				}
 				JsonNode generated = callChat(planPrompt(merged, false),
-						planRequestPayload(text, merged, List.of()));
+						planRequestPayload(text, merged, List.of(), preferenceText));
 				return readPlanResponse(generated, merged, List.of(), false, null, authUid, scope);
 			}
 			if (!complete && explicitPlan) {
@@ -182,11 +190,11 @@ public class PlanningService {
 			}
 			if (planMode) {
 				JsonNode generated = callChat(planPrompt(merged, true),
-						planRequestPayload(text, merged, candidates));
+						planRequestPayload(text, merged, candidates, preferenceText));
 				return readPlanResponse(generated, merged, candidates, true, resolved.notice(), authUid, scope);
 			}
 			JsonNode answer = callChat(answerPrompt(),
-					planRequestPayload(text, merged, candidates));
+					planRequestPayload(text, merged, candidates, preferenceText));
 			return readAnswerResponse(answer, merged, candidates, resolved.notice(), authUid, scope);
 		}
 		catch (InterruptedException exception) {
@@ -239,7 +247,8 @@ public class PlanningService {
 				+ "不要生成行程，不要编造实时天气；只问天气时 reply 说明实时天气暂不可用，缺城市则请用户补充完整城市名。"
 				+ "节假日等模糊日期先说明你的理解并请用户确认；日期、天数或交通方式有冲突时指出具体冲突并请求确认；"
 				+ "需要用户确认或澄清时 needsConfirmation 为 true，否则为 false。"
-				+ "缺目的地、天数、交通方式时在 reply 中按该顺序只询问一项。";
+				+ "缺目的地、天数、交通方式时在 reply 中按该顺序只询问一项。"
+				+ "输入中的 preference 是用户长期偏好，仅作参考；本轮明确条件优先于长期偏好。";
 	}
 
 	private static String answerPrompt() {
@@ -247,7 +256,8 @@ public class PlanningService {
 				+ "只返回 JSON 对象：{\"reply\":\"简短中文回答（不超过300字）\",\"citedNoteIds\":[1,2]}。"
 				+ "规则：citedNoteIds 是整数数组，只能包含本轮候选资料中的 noteId，且仅在实际支持 reply 时引用；"
 				+ "若候选资料不足以回答，明确说明资料不足并可给简短通用补充建议，但不要编造引用；"
-				+ "不得输出候选资料以外的 noteId；只回答问题，不要生成逐日行程。";
+				+ "不得输出候选资料以外的 noteId；只回答问题，不要生成逐日行程。"
+				+ "输入中的 preference 是长期偏好，仅作参考；本轮明确条件优先。";
 	}
 
 	private static String planPrompt(Map<String, Object> conditions, boolean favoriteScope) {
@@ -262,11 +272,12 @@ public class PlanningService {
 						? "来自候选资料的安排必须把 noteId 填为对应候选 noteId；通用行程补充把 noteId 设为 null；"
 								+ "严禁使用候选资料以外的 noteId；候选资料不足时明确说明并只给通用补充建议；"
 						: "这是普通规划，所有 items 的 noteId 必须为 null，内容为通用补充建议；")
-				+ "不得编造候选资料、引用、实时票价或营业时间。";
+				+ "不得编造候选资料、引用、实时票价或营业时间。"
+				+ "输入中的 preference 是长期偏好，仅作参考；本轮明确条件优先。";
 	}
 
 	private static Map<String, Object> planRequestPayload(String message, Map<String, Object> conditions,
-			List<PlanningSourceResolver.NoteMaterial> candidates) {
+			List<PlanningSourceResolver.NoteMaterial> candidates, String preference) {
 		List<Map<String, Object>> materials = new ArrayList<>();
 		for (PlanningSourceResolver.NoteMaterial note : candidates) {
 			Map<String, Object> material = new LinkedHashMap<>();
@@ -280,6 +291,7 @@ public class PlanningService {
 		Map<String, Object> payload = new LinkedHashMap<>();
 		payload.put("message", message);
 		payload.put("conditions", conditions);
+		payload.put("preference", preference == null ? "" : preference);
 		payload.put("candidates", materials);
 		return payload;
 	}
@@ -927,10 +939,21 @@ public class PlanningService {
 	}
 
 	public record Response(String reply, Map<String, Object> conditions, String kind, List<Source> sources,
-			Plan plan, List<String> tips, String notice, List<Option> options) {
+			Plan plan, List<String> tips, String notice, List<Option> options,
+			Long sessionId, String title, boolean usedPreference) {
 
 		public Response(String reply, Map<String, Object> conditions) {
-			this(reply, conditions, "message", List.of(), null, List.of(), null, List.of());
+			this(reply, conditions, "message", List.of(), null, List.of(), null, List.of(), null, null, false);
+		}
+
+		public Response(String reply, Map<String, Object> conditions, String kind, List<Source> sources,
+				Plan plan, List<String> tips, String notice, List<Option> options) {
+			this(reply, conditions, kind, sources, plan, tips, notice, options, null, null, false);
+		}
+
+		public Response withHistory(Long sessionId, String title, boolean usedPreference) {
+			return new Response(reply, conditions, kind, sources, plan, tips, notice, options,
+					sessionId, title, usedPreference);
 		}
 	}
 }

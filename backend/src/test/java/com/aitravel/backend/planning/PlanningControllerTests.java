@@ -51,7 +51,7 @@ class PlanningControllerTests {
 	@Test
 	void validatesRequestAndReturnsPlanningResponse() throws Exception {
 		mockValidToken();
-		when(planningService.respond(any(UUID.class), eq("想去杭州"), anyMap(), anyMap()))
+		when(planningService.respond(any(UUID.class), eq("想去杭州"), anyMap(), anyMap(), anyString()))
 			.thenReturn(new PlanningService.Response("打算旅行几天？首版支持 1–7 天。", Map.of("destination", "杭州")));
 
 		mockMvc.perform(post("/api/planning/messages")
@@ -82,7 +82,7 @@ class PlanningControllerTests {
 	@Test
 	void mapsUnavailableServiceTo503Json() throws Exception {
 		mockValidToken();
-		when(planningService.respond(any(UUID.class), eq("触发失败"), anyMap(), anyMap()))
+		when(planningService.respond(any(UUID.class), eq("触发失败"), anyMap(), anyMap(), anyString()))
 			.thenThrow(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "规划服务暂不可用，请稍后重试"));
 
 		mockMvc.perform(post("/api/planning/messages")
@@ -93,7 +93,7 @@ class PlanningControllerTests {
 			.andExpect(jsonPath("$.code").value("SERVICE_UNAVAILABLE"))
 			.andExpect(jsonPath("$.message").value("规划服务暂不可用，请稍后重试"));
 
-		when(planningService.respond(any(UUID.class), eq("资料已失效"), anyMap(), anyMap()))
+		when(planningService.respond(any(UUID.class), eq("资料已失效"), anyMap(), anyMap(), anyString()))
 			.thenThrow(new ResponseStatusException(HttpStatus.CONFLICT, "该资料范围已不可用，请重新选择。"));
 
 		mockMvc.perform(post("/api/planning/messages")

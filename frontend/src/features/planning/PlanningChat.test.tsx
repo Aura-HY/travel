@@ -6,11 +6,13 @@ import type { PlanningConditions } from './PlanningChat'
 
 const api = vi.hoisted(() => ({ apiFetch: vi.fn() }))
 const tripApi = vi.hoisted(() => ({ saveTrip: vi.fn() }))
+const historyApi = vi.hoisted(() => ({ fetchHistorySession: vi.fn() }))
 vi.mock('../../lib/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../lib/api')>()
   return { ...actual, apiFetch: api.apiFetch }
 })
 vi.mock('../../lib/trips', () => tripApi)
+vi.mock('../../lib/history', () => historyApi)
 
 const emptyConditions: PlanningConditions = {
   destination: null, days: null, transport: null, date: null, budget: null, interests: null,
@@ -20,6 +22,7 @@ const nextConditions: PlanningConditions = { ...emptyConditions, destination: '�
 beforeEach(() => {
   api.apiFetch.mockReset()
   tripApi.saveTrip.mockReset()
+  historyApi.fetchHistorySession.mockReset()
 })
 
 describe('AI 规划对话', () => {
@@ -43,6 +46,7 @@ describe('AI 规划对话', () => {
         message: '想去杭州',
         conditions: emptyConditions,
         scope: { mode: 'normal' },
+        sessionId: null,
       },
     }))
   })
@@ -66,6 +70,7 @@ describe('AI 规划对话', () => {
       message: '坐高铁',
       conditions: nextConditions,
       scope: { mode: 'normal' },
+      sessionId: null,
     })
   })
 
@@ -290,6 +295,7 @@ describe('AI 规划对话', () => {
       message: '西湖清晨从哪段开始走',
       conditions: { ...emptyConditions, destination: '杭州' },
       scope: { mode: 'selected', ids: [2] },
+      sessionId: null,
     })
   })
 
@@ -331,5 +337,40 @@ describe('AI 规划对话', () => {
     }))
     expect(onOpenTrip).toHaveBeenCalledWith(42)
     expect(await screen.findByRole('button', { name: '已保存' })).toBeDisabled()
+  })
+
+  it('加载历史会话并可继续提问，同时显示已使用偏好', async () => {
+    historyApi.fetchHistorySession.mockResolvedValue({
+      id: 7,
+      title: '杭州 · 2 天',
+      destination: '杭州',
+      conditions: { destination: '杭州' },
+      createdAt: '2026-12-21T10:00:00Z',
+      updatedAt: '2026-12-21T10:00:00Z',
+      messages: [
+        { id: 1, role: 'user', content: '想去杭州', kind: null, payload: null, createdAt: '2026-12-21T10:00:00Z' },
+        {
+          id: 2, role: 'assistant', content: '打算旅行几天？', kind: 'message',
+          payload: {
+            reply: '打算旅行几天？', conditions: { destination: '杭州' },
+            kind: 'message', sources: [], plan: null, tips: [], notice: null, options: [], usedPreference: true,
+          },
+          createdAt: '2026-12-21T10:00:01Z',
+        },
+      ],
+    })
+    api.apiFetch.mockResolvedValue({
+      reply: '两天行程已记录。', conditions: nextConditions, kind: 'message',
+      sources: [], plan: null, tips: [], notice: null, options: [], sessionId: 7, usedPreference: true,
+    })
+    const view = render(<PlanningChat token="test-token" scope={{ mode: 'normal' }} sessionId={7} />)
+
+    expect(await screen.findByText('想去杭州')).toBeInTheDocument()
+    expect(await screen.findByText('打算旅行几天？')).toBeInTheDocument()
+    expect(screen.getByText('已使用旅行偏好')).toBeInTheDocument()
+    fireEvent.change(view.getByLabelText('旅行需求'), { target: { value: '两天' } })
+    fireEvent.click(view.getByRole('button', { name: '发送' }))
+    expect(await screen.findByText('两天行程已记录。')).toBeInTheDocument()
+    expect(api.apiFetch.mock.calls[0][2].body).toMatchObject({ sessionId: 7, message: '两天' })
   })
 })
