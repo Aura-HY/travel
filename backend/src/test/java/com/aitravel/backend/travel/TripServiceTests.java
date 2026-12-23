@@ -25,6 +25,23 @@ class TripServiceTests {
 	private ProfileService profileService;
 
 	@Test
+	void lifecycleTransitionsAreIdempotentAndOwnerScoped() {
+		UUID owner = UUID.randomUUID();
+		UUID other = UUID.randomUUID();
+		String email = "trip-lifecycle-" + owner + "@example.com";
+		profileService.getOrCreate(other, "other-" + other + "@example.com");
+		TripDto trip = tripService.save(owner, email, request());
+		assertEquals("planned", tripService.lifecycle(owner, trip.id()));
+		assertThrows(TripNotFoundException.class, () -> tripService.lifecycle(other, trip.id(), "start"));
+		assertThrows(IllegalArgumentException.class, () -> tripService.lifecycle(owner, trip.id(), "end"));
+		assertEquals("active", tripService.lifecycle(owner, trip.id(), "start"));
+		assertEquals("active", tripService.lifecycle(owner, trip.id(), "start"));
+		assertEquals("ended", tripService.lifecycle(owner, trip.id(), "end"));
+		assertEquals("ended", tripService.lifecycle(owner, trip.id(), "end"));
+		assertThrows(IllegalArgumentException.class, () -> tripService.lifecycle(owner, trip.id(), "start"));
+	}
+
+	@Test
 	void savesListsReadsAndDeletesTripIdempotently() {
 		UUID authUid = UUID.randomUUID();
 		MeResponse user = profileService.getOrCreate(authUid, "trip-" + authUid + "@example.com");

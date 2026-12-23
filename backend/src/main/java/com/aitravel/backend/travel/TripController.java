@@ -39,6 +39,16 @@ public class TripController {
 		return tripService.get(uid(jwt), id);
 	}
 
+	@GetMapping("/trips/{id}/lifecycle")
+	public java.util.Map<String, String> lifecycle(@AuthenticationPrincipal Jwt jwt, @PathVariable long id) {
+		return java.util.Map.of("status", tripService.lifecycle(uid(jwt), id));
+	}
+
+	@PostMapping("/trips/{id}/lifecycle/{action}")
+	public java.util.Map<String, String> lifecycleAction(@AuthenticationPrincipal Jwt jwt, @PathVariable long id, @PathVariable String action) {
+		return java.util.Map.of("status", tripService.lifecycle(uid(jwt), id, action));
+	}
+
 	@DeleteMapping("/trips/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable long id) {

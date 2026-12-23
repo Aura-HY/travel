@@ -63,6 +63,8 @@ NOTE-2 需要 `supabase/snippets/20261218_note_interactions.sql` 中的增量表
 
 FAV-1 需要在 NOTE-2 增量 SQL 后按顺序应用 `supabase/snippets/20261221_favorite_categories.sql`；既有收藏默认保留在「未分类」。该 SQL 已纳入本地初始化流程，云端仍须单独评审后部署。
 
+私人随途记图片与行程状态依赖 `supabase/snippets/20261223_trip_lifecycle.sql` 和 `supabase/snippets/20261223_private_journal_images.sql`（后者需先有 journal 表）。两项均已纳入本地初始化；部署新版后端前须备份、评审并先应用增量 SQL，本轮未修改云端。历史行程默认待出发；历史随途记图片经鉴权读取并持久阻止公开访问。图片保存在后端本机 `APP_UPLOAD_DIR`，部署时需保留原目录和备份，并确保所有实例共享该目录。
+
 在上级目录 `旅行设计/` 运行一键验证：`node scripts/verify.mjs`（自动启动本地栈、重置迁移、启动 Redis，再跑前后端检查）。
 
 ## 视觉与交互基线（D-005）

@@ -64,7 +64,7 @@ public class JournalService {
 			throw new IllegalArgumentException("至少填写文字或添加图片");
 		}
 		for (String image : images) {
-			if (!imageStorage.existsUrl(image)) {
+			if (!imageStorage.existsPrivateUrl(image, authUid)) {
 				throw new IllegalArgumentException("图片尚未上传完成或已失效，请重试");
 			}
 		}

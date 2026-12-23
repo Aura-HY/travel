@@ -1,6 +1,7 @@
 package com.aitravel.backend.note;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -19,6 +20,12 @@ class NoteControllerTests {
 
 	@Autowired
 	private MockMvc mockMvc;
+
+	@Test
+	void privateJournalImagesRequireAuthentication() throws Exception {
+		mockMvc.perform(get("/api/journal/images/example.png")).andExpect(status().isUnauthorized());
+		mockMvc.perform(post("/api/journal/images")).andExpect(status().isUnauthorized());
+	}
 
 	@Test
 	void returnsFixtureNotes() throws Exception {

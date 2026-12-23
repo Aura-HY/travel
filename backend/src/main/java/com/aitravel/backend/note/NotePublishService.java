@@ -147,7 +147,8 @@ public class NotePublishService {
 			throw new IllegalArgumentException("请上传 1–6 张图片");
 		}
 		for (String image : images) {
-			if (!imageStorage.existsUrl(image)) {
+			Boolean isPrivate = jdbcTemplate.queryForObject("select exists(select 1 from public.private_journal_image_urls where image_url = lower(?))", Boolean.class, image);
+			if (!imageStorage.existsUrl(image) || Boolean.TRUE.equals(isPrivate)) {
 				throw new IllegalArgumentException("图片尚未上传完成或已失效，请重试");
 			}
 		}

@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.aitravel.backend.me.MeResponse;
 import com.aitravel.backend.me.ProfileService;
 import com.aitravel.backend.note.LocalImageStorage;
+import com.aitravel.backend.note.UploadController;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,6 +20,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.oauth2.jwt.Jwt;
+import java.time.Instant;
 
 @SpringBootTest
 @Transactional
@@ -43,12 +46,51 @@ class JournalServiceTests {
 	}
 
 	@Test
+	void protectsPrivateAndHistoricalImagesByOwner() {
+		UUID owner = UUID.randomUUID();
+		UUID other = UUID.randomUUID();
+		String email = "images-" + owner + "@example.com";
+		MeResponse user = profileService.getOrCreate(owner, email);
+		MeResponse otherUser = profileService.getOrCreate(other, "other-" + other + "@example.com");
+		long tripId = createTrip(user.id());
+		long otherTripId = createTrip(otherUser.id());
+		String image = storage.storePrivate(new MockMultipartFile("file", "a.png", "image/png", new byte[] { 1 }), owner);
+		String filename = image.substring(image.lastIndexOf('/') + 1);
+		UploadController controller = new UploadController(storage, jdbcTemplate);
+		assertEquals(200, controller.downloadPrivate(filename, jwt(owner)).getStatusCode().value());
+		assertEquals(404, controller.downloadPrivate(filename, jwt(other)).getStatusCode().value());
+		assertThrows(IllegalArgumentException.class, () -> journalService.create(other, "other@example.com", otherTripId,
+				new CreateJournalRequest("越权", List.of(image), null, null, null)));
+		String legacy = storage.store(new MockMultipartFile("file", "old.png", "image/png", new byte[] { 2 }));
+		JournalEntryDto entry = journalService.create(owner, email, tripId,
+				new CreateJournalRequest("历史记录", List.of(), null, null, null));
+		jdbcTemplate.update("insert into public.journal_images (entry_id, image_url, sort_order) values (?, ?, 0)", entry.id(), legacy);
+		String legacyName = legacy.substring(legacy.lastIndexOf('/') + 1);
+		jdbcTemplate.update("insert into public.travel_note_image (note_id, image_url, sort_order) values (1, ?, 0)", legacy);
+		jdbcTemplate.update("insert into public.travel_note_image (note_id, image_url, sort_order) values (1, ?, 1)", "/api/uploads/" + legacyName.toUpperCase());
+		assertEquals(404, controller.download(legacyName).getStatusCode().value());
+		assertEquals(200, controller.downloadPrivate(legacyName, jwt(owner)).getStatusCode().value());
+		assertEquals(404, controller.downloadPrivate(legacyName, jwt(other)).getStatusCode().value());
+		assertEquals(404, controller.download(legacyName.toUpperCase()).getStatusCode().value());
+		assertEquals(null, storage.path(legacyName + "."));
+		journalService.delete(owner, entry.id());
+		assertEquals(Boolean.TRUE, jdbcTemplate.queryForObject("select exists(select 1 from public.private_journal_image_urls where image_url = lower(?))", Boolean.class, legacy.toUpperCase()));
+		assertEquals(404, controller.download(legacyName).getStatusCode().value());
+		assertEquals(404, controller.download(legacyName.toUpperCase()).getStatusCode().value());
+	}
+
+	private Jwt jwt(UUID uid) {
+		return Jwt.withTokenValue("test").header("alg", "none").subject(uid.toString())
+				.issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(60)).build();
+	}
+
+	@Test
 	void createsFiltersAndDeletesEntries() {
 		UUID authUid = UUID.randomUUID();
 		String email = "journal-" + authUid + "@example.com";
 		MeResponse user = profileService.getOrCreate(authUid, email);
 		long tripId = createTrip(user.id());
-		String image = storage.store(new MockMultipartFile("file", "a.png", "image/png", new byte[] { 1 }));
+		String image = storage.storePrivate(new MockMultipartFile("file", "a.png", "image/png", new byte[] { 1 }), authUid);
 
 		JournalEntryDto entry = journalService.create(authUid, email, tripId,
 				new CreateJournalRequest("西湖边吃了一碗片儿川", List.of(image), "2026-12-21T08:30:00Z", "杭州", "自动"));
@@ -83,7 +125,7 @@ class JournalServiceTests {
 		long tripId = createTrip(user.id());
 		assertThrows(IllegalArgumentException.class, () -> journalService.create(authUid, email, tripId,
 				new CreateJournalRequest(" ", List.of(), null, null, null)));
-		String image = storage.store(new MockMultipartFile("file", "a.png", "image/png", new byte[] { 1 }));
+		String image = storage.storePrivate(new MockMultipartFile("file", "a.png", "image/png", new byte[] { 1 }), authUid);
 		List<String> tooMany = new ArrayList<>();
 		for (int i = 0; i < 10; i++) {
 			tooMany.add(image);

@@ -63,6 +63,22 @@ public class LocalImageStorage {
 		}
 	}
 
+	public String storePrivate(MultipartFile file, UUID authUid) {
+		LocalImageStorage privateStorage = new LocalImageStorage(root.resolve("private").resolve(authUid.toString()));
+		String name = privateStorage.store(file).substring("/api/uploads/".length());
+		return "/api/journal/images/" + name;
+	}
+
+	public Path privatePath(UUID authUid, String filename) {
+		return new LocalImageStorage(root.resolve("private").resolve(authUid.toString())).path(filename);
+	}
+
+	public boolean existsPrivateUrl(String url, UUID authUid) {
+		if (url == null || !url.startsWith("/api/journal/images/")) return false;
+		Path target = privatePath(authUid, url.substring("/api/journal/images/".length()));
+		return target != null && Files.isRegularFile(target);
+	}
+
 	public boolean existsUrl(String url) {
 		if (url == null || !url.startsWith("/api/uploads/")) {
 			return false;
@@ -72,7 +88,7 @@ public class LocalImageStorage {
 	}
 
 	public Path path(String filename) {
-		if (filename == null || !filename.matches("[A-Za-z0-9._-]+")) {
+		if (filename == null || !filename.matches("[A-Za-z0-9._-]+") || filename.endsWith(".")) {
 			return null;
 		}
 		Path target = root.resolve(filename).normalize();

@@ -30,10 +30,12 @@ runSqlFile("schema baseline", "supabase/local/schema.sql");
 runSqlFile("note interactions", "supabase/snippets/20261218_note_interactions.sql");
 runSqlFile("favorite categories", "supabase/snippets/20261221_favorite_categories.sql");
 runSqlFile("trips", "supabase/snippets/20261221_trips.sql");
+runSqlFile("trip lifecycle", "supabase/snippets/20261223_trip_lifecycle.sql");
 runSqlFile("history and preferences", "supabase/snippets/20261222_history.sql");
 runSqlFile("ledger", "supabase/snippets/20261223_ledger.sql");
 runSqlFile("checklist", "supabase/snippets/20261223_checklist.sql");
 runSqlFile("journal", "supabase/snippets/20261223_journal.sql");
+runSqlFile("private journal images", "supabase/snippets/20261223_private_journal_images.sql");
 runSqlFile("retro", "supabase/snippets/20261223_retro.sql");
 runSqlFile("fixtures", "supabase/local/fixtures.sql");
 

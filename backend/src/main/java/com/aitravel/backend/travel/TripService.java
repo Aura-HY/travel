@@ -112,6 +112,36 @@ public class TripService {
 	}
 
 	@Transactional
+	public String lifecycle(UUID authUid, long id, String action) {
+		Long userId = profileService.findIdByAuthUid(authUid).orElse(null);
+		if (userId == null) throw new TripNotFoundException("行程不存在或已删除");
+		if (!List.of("start", "end").contains(action)) throw new IllegalArgumentException("操作不正确");
+		List<String> current = jdbcTemplate.query("select lifecycle_status from public.trips where id = ? and user_id = ? for update",
+				(rs, row) -> rs.getString(1), id, userId);
+		if (current.isEmpty()) throw new TripNotFoundException("行程不存在或已删除");
+		String status = current.get(0);
+		if ("start".equals(action) && "planned".equals(status)) {
+			jdbcTemplate.update("update public.trips set lifecycle_status = 'active', started_at = now(), updated_at = now() where id = ? and user_id = ?", id, userId);
+			return "active";
+		}
+		if ("end".equals(action) && "active".equals(status)) {
+			jdbcTemplate.update("update public.trips set lifecycle_status = 'ended', ended_at = now(), updated_at = now() where id = ? and user_id = ?", id, userId);
+			return "ended";
+		}
+		if (("start".equals(action) && "active".equals(status)) || ("end".equals(action) && "ended".equals(status))) return status;
+		throw new IllegalArgumentException("当前行程状态不支持此操作");
+	}
+
+	@Transactional(readOnly = true)
+	public String lifecycle(UUID authUid, long id) {
+		Long userId = profileService.findIdByAuthUid(authUid).orElse(null);
+		if (userId == null) throw new TripNotFoundException("行程不存在或已删除");
+		return jdbcTemplate.query("select lifecycle_status from public.trips where id = ? and user_id = ?",
+				(rs, row) -> rs.getString(1), id, userId).stream().findFirst()
+				.orElseThrow(() -> new TripNotFoundException("行程不存在或已删除"));
+	}
+
+	@Transactional
 	public void delete(UUID authUid, long id) {
 		Long userId = profileService.findIdByAuthUid(authUid).orElse(null);
 		if (userId == null) {
