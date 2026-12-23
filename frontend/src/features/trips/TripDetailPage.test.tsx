@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { TripDetailPage } from './TripDetailPage'
 
-const api = vi.hoisted(() => ({ fetchTrip: vi.fn(), fetchWeather: vi.fn() }))
+const api = vi.hoisted(() => ({ fetchTrip: vi.fn(), fetchWeather: vi.fn(), fetchTripLifecycle: vi.fn(), changeTripLifecycle: vi.fn() }))
 vi.mock('../../lib/trips', () => api)
 
 const trip = {
@@ -34,6 +34,8 @@ beforeEach(() => {
   api.fetchTrip.mockReset()
   api.fetchWeather.mockReset()
   api.fetchTrip.mockResolvedValue(trip)
+  api.fetchTripLifecycle.mockResolvedValue({ status: 'planned' })
+  api.changeTripLifecycle.mockResolvedValue({ status: 'active' })
   api.fetchWeather.mockResolvedValue({ city: '杭州', available: false, current: null, forecast: [], notice: '实时天气暂不可用' })
 })
 
@@ -54,5 +56,17 @@ describe('行程详情', () => {
     expect(onOpenNote).toHaveBeenCalledWith(1)
     expect(screen.getByText('实时天气暂不可用')).toBeInTheDocument()
     expect(screen.getByText('出发前核验开放时间与票价。')).toBeInTheDocument()
+  })
+
+  it('可以开始旅行并显示旅行中状态', async () => {
+    render(<TripDetailPage tripId={7} token="test" onBack={vi.fn()} onOpenNote={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: '开始旅行' }))
+    expect(await screen.findByText('旅行状态：旅行中')).toBeInTheDocument()
+    expect(api.changeTripLifecycle).toHaveBeenCalledWith(7, 'test', 'start')
+    vi.spyOn(window, 'confirm').mockReturnValueOnce(true)
+    api.changeTripLifecycle.mockResolvedValueOnce({ status: 'ended' })
+    fireEvent.click(screen.getByRole('button', { name: '结束旅行' }))
+    expect(await screen.findByText('旅行状态：已结束')).toBeInTheDocument()
+    expect(api.changeTripLifecycle).toHaveBeenCalledWith(7, 'test', 'end')
   })
 })

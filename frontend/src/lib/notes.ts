@@ -134,10 +134,11 @@ export function uploadImage(
   file: File,
   token: string,
   onProgress?: (percent: number) => void,
+  privateJournal = false,
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
-    xhr.open('POST', `${API_BASE}/uploads/images`)
+    xhr.open('POST', `${API_BASE}${privateJournal ? '/journal/images' : '/uploads/images'}`)
     xhr.setRequestHeader('Authorization', `Bearer ${token}`)
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable) {

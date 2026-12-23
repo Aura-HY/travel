@@ -539,6 +539,12 @@ test.describe('认证页面（移动端视口）', () => {
     await page.getByRole('button', { name: '保存行程' }).click()
     await expect(page.getByRole('heading', { name: '杭州 2 天行程' })).toBeVisible({ timeout: 15_000 })
 
+    await page.getByRole('button', { name: '开始旅行' }).click()
+    await expect(page.getByText('旅行状态：旅行中')).toBeVisible()
+    page.once('dialog', (dialog) => dialog.accept())
+    await page.getByRole('button', { name: '结束旅行' }).click()
+    await expect(page.getByText('旅行状态：已结束')).toBeVisible()
+
     await page.getByRole('button', { name: '去记账' }).click()
     await expect(page.getByRole('heading', { name: '旅行账本' })).toBeVisible()
     await page.getByLabel('一句话记账').fill('午饭 58，打车 20')

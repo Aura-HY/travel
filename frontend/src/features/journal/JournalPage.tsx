@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiRequestError } from '../../lib/api'
-import { resolveImageUrl } from '../../lib/images'
+import { PrivateJournalImage } from '../../components/PrivateJournalImage'
 import { createJournalEntry, deleteJournalEntry, fetchJournal, JOURNAL_TYPES, updateJournalEntry } from '../../lib/journal'
 import type { JournalEntry, JournalPageData } from '../../lib/journal'
 import { uploadImage } from '../../lib/notes'
@@ -100,7 +100,7 @@ export function JournalPage({ token, tripId, onBack }: {
   const uploadOne = async (key: string, file: File) => {
     updateImage(key, { status: 'uploading', progress: 0, error: undefined, url: undefined })
     try {
-      const url = await uploadImage(file, token, (progress) => updateImage(key, { progress }))
+      const url = await uploadImage(file, token, (progress) => updateImage(key, { progress }), true)
       updateImage(key, { status: 'done', progress: 100, url })
     } catch (reason) {
       updateImage(key, { status: 'failed', error: reason instanceof Error ? reason.message : '图片上传失败' })
@@ -332,10 +332,7 @@ export function JournalPage({ token, tripId, onBack }: {
                 ) : null}
                 {entry.images.length > 0 ? (
                   <div className="journal-images">
-                    {entry.images.map((url, index) => {
-                      const resolved = resolveImageUrl(url)
-                      return resolved ? <img key={`${url}-${index}`} src={resolved} alt="随途记图片" /> : <span key={index} className="planning-supplement">图片不可用</span>
-                    })}
+                    {entry.images.map((url, index) => <PrivateJournalImage key={`${url}-${index}`} url={url} token={token} alt="随途记图片" />)}
                   </div>
                 ) : null}
                 <div className="journal-card-foot">

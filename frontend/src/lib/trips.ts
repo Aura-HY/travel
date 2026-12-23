@@ -89,6 +89,16 @@ export function fetchTrip(id: number, token: string): Promise<TripDetail> {
   return apiFetch<TripDetail>(`/trips/${id}`, token)
 }
 
+export type TripLifecycle = 'planned' | 'active' | 'ended'
+
+export function fetchTripLifecycle(id: number, token: string): Promise<{ status: TripLifecycle }> {
+  return apiFetch(`/trips/${id}/lifecycle`, token)
+}
+
+export function changeTripLifecycle(id: number, token: string, action: 'start' | 'end'): Promise<{ status: TripLifecycle }> {
+  return apiFetch(`/trips/${id}/lifecycle/${action}`, token, { method: 'POST' })
+}
+
 export function saveTrip(token: string, input: SaveTripInput): Promise<TripDetail> {
   return apiFetch<TripDetail>('/trips', token, { method: 'POST', body: input })
 }

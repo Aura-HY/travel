@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { fetchTrip, fetchWeather } from '../../lib/trips'
+import { changeTripLifecycle, fetchTrip, fetchTripLifecycle, fetchWeather } from '../../lib/trips'
+import type { TripLifecycle } from '../../lib/trips'
 import type { TripDetail, TripSource, WeatherResponse } from '../../lib/trips'
 
 export function TripDetailPage({ tripId, token, onBack, onOpenNote, onOpenLedger, onOpenChecklist, onOpenJournal, onOpenRetro }: {
@@ -16,9 +17,15 @@ export function TripDetailPage({ tripId, token, onBack, onOpenNote, onOpenLedger
   const [day, setDay] = useState(1)
   const [weather, setWeather] = useState<WeatherResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [lifecycle, setLifecycle] = useState<TripLifecycle | null>(null)
+  const [lifecycleError, setLifecycleError] = useState<string | null>(null)
+  const [lifecycleBusy, setLifecycleBusy] = useState(false)
+  const [lifecycleRetry, setLifecycleRetry] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
+    fetchTripLifecycle(tripId, token).then((data) => { if (!controller.signal.aborted) { setLifecycle(data.status); setLifecycleError(null) } })
+      .catch(() => { if (!controller.signal.aborted) setLifecycleError('行程状态加载失败') })
     fetchTrip(tripId, token)
       .then((data) => {
         if (controller.signal.aborted) return
@@ -32,7 +39,7 @@ export function TripDetailPage({ tripId, token, onBack, onOpenNote, onOpenLedger
       })
       .catch((reason) => { if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : '行程加载失败') })
     return () => controller.abort()
-  }, [tripId, token])
+  }, [tripId, token, lifecycleRetry])
 
   if (error || !trip) {
     return (
@@ -52,6 +59,14 @@ export function TripDetailPage({ tripId, token, onBack, onOpenNote, onOpenLedger
 
   const sourceMap = new Map<number, TripSource>(trip.sources.map((source) => [source.noteId, source]))
   const dayPlan = trip.plan.dayPlans.find((item) => item.day === day) ?? trip.plan.dayPlans[0]
+  const changeLifecycle = async (action: 'start' | 'end') => {
+    if (lifecycleBusy || (action === 'end' && !window.confirm('结束这趟旅行？结束后仍可补充账单和随途记。'))) return
+    setLifecycleBusy(true)
+    setLifecycleError(null)
+    try { setLifecycle((await changeTripLifecycle(tripId, token, action)).status) }
+    catch { setLifecycleError('操作未完成，请重试') }
+    finally { setLifecycleBusy(false) }
+  }
 
   return (
     <main className="app-shell trip-detail-page">
@@ -64,6 +79,10 @@ export function TripDetailPage({ tripId, token, onBack, onOpenNote, onOpenLedger
       <section className="trip-head">
         <p className="eyebrow">ITINERARY</p>
         <h1>{trip.title}</h1>
+        {lifecycle ? <p>旅行状态：{lifecycle === 'planned' ? '待出发' : lifecycle === 'active' ? '旅行中' : '已结束'}</p> : null}
+        {lifecycle === 'planned' ? <button type="button" className="secondary-button" disabled={lifecycleBusy} onClick={() => void changeLifecycle('start')}>开始旅行</button> : null}
+        {lifecycle === 'active' ? <button type="button" className="secondary-button" disabled={lifecycleBusy} onClick={() => void changeLifecycle('end')}>结束旅行</button> : null}
+        {lifecycleError ? <p role="alert">{lifecycleError} {!lifecycle ? <button type="button" className="text-button" onClick={() => setLifecycleRetry((value) => value + 1)}>重试</button> : null}</p> : null}
         <div className="trip-meta">
           <span>{trip.destination}</span>
           <span>{trip.days} 天</span>

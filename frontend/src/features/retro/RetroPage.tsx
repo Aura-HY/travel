@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ApiRequestError } from '../../lib/api'
-import { resolveImageUrl } from '../../lib/images'
+import { PrivateJournalImage } from '../../components/PrivateJournalImage'
 import { fetchRetro, generateRetro } from '../../lib/retro'
 import type { RetroView } from '../../lib/retro'
 
@@ -148,12 +148,7 @@ export function RetroPage({ token, tripId, onBack }: {
                     {entry.contentSnippet ? <p>{entry.contentSnippet}</p> : null}
                     {entry.imageUrls.length > 0 ? (
                       <div className="retro-images">
-                        {entry.imageUrls.map((url, index) => {
-                          const resolved = resolveImageUrl(url)
-                          return resolved
-                            ? <img key={`${url}-${index}`} src={resolved} alt="随途记照片" loading="lazy" />
-                            : <span key={`${url}-${index}`} className="planning-supplement">图片不可用</span>
-                        })}
+                        {entry.imageUrls.map((url, index) => <PrivateJournalImage key={`${url}-${index}`} url={url} token={token} alt="随途记照片" />)}
                       </div>
                     ) : null}
                   </li>
