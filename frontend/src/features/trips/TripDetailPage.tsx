@@ -52,6 +52,7 @@ export function TripDetailPage({ tripId, token, onBack, onOpenNote, onOpenLedger
         <div className="empty-state">
           <span className="empty-orb" aria-hidden="true" />
           <h2>{error ?? '正在加载行程…'}</h2>
+          {error ? <button type="button" className="secondary-button" onClick={() => { setError(null); setLifecycleRetry((value) => value + 1) }}>重新加载</button> : null}
         </div>
       </main>
     )

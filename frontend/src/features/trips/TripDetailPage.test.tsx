@@ -69,4 +69,11 @@ describe('行程详情', () => {
     expect(await screen.findByText('旅行状态：已结束')).toBeInTheDocument()
     expect(api.changeTripLifecycle).toHaveBeenCalledWith(7, 'test', 'end')
   })
+
+  it('行程加载失败后可直接重试', async () => {
+    api.fetchTrip.mockReset().mockRejectedValueOnce(new Error('网络错误')).mockResolvedValueOnce(trip)
+    render(<TripDetailPage tripId={7} token="test" onBack={vi.fn()} onOpenNote={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: '重新加载' }))
+    expect(await screen.findByRole('heading', { name: '杭州 2 天行程' })).toBeInTheDocument()
+  })
 })
