@@ -259,6 +259,8 @@ function TravelShell() {
   const [journalTripId, setJournalTripId] = useState<number | null>(null)
   const [retroTripId, setRetroTripId] = useState<number | null>(null)
   const [tripsOpen, setTripsOpen] = useState(false)
+  const [tripToolSelection, setTripToolSelection] = useState<'ledger' | 'checklist' | 'journal' | null>(null)
+  const [tripsFromHome, setTripsFromHome] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [publishedOpen, setPublishedOpen] = useState(false)
   const [publishOpen, setPublishOpen] = useState(false)
@@ -278,6 +280,8 @@ function TravelShell() {
     setFavoriteOwnerId(null)
     setPlanningScope({ mode: 'normal' })
     setTripsOpen(false)
+    setTripToolSelection(null)
+    setTripsFromHome(false)
     setOpenTripId(null)
     setLedgerTripId(null)
     setChecklistTripId(null)
@@ -393,6 +397,8 @@ function TravelShell() {
     setFavoriteOwnerId(null)
     setHistoryOpen(false)
     setPublishedOpen(false)
+    setTripToolSelection(null)
+    setTripsFromHome(tab === 'home')
     setTripsOpen(true)
     setTab('me')
     window.scrollTo(0, 0)
@@ -431,6 +437,8 @@ function TravelShell() {
 
   const closeTrips = () => {
     setTripsOpen(false)
+    setTripToolSelection(null)
+    if (tripsFromHome) setTab('home')
   }
 
   const openTrip = (id: number) => {
@@ -470,7 +478,7 @@ function TravelShell() {
           {tab === 'discover' ? (
             <DiscoverPage key={discoverRevision} initialCity={discoverCity} onOpenNote={openNote} likeUpdate={likeUpdate} onPublish={openPublish} />
           ) : null}
-          {tab === 'home' ? (user ? <HomePage key={user.id} onOpenTab={changeTab} onOpenDiscover={openDiscover} onOpenTrips={openTrips} onOpenTrip={openTrip} onOpenTool={(id, tool) => { setOpenTripId(id); if (tool === 'ledger') setLedgerTripId(id); else if (tool === 'checklist') setChecklistTripId(id); else setJournalTripId(id) }} refreshVersion={tripRevision} /> : (
+          {tab === 'home' ? (user ? <HomePage key={user.id} onOpenTab={changeTab} onOpenDiscover={openDiscover} onOpenTrips={openTrips} onChooseToolTrip={(tool) => { openTrips(); setTripToolSelection(tool) }} onOpenTrip={openTrip} onOpenTool={(id, tool) => { setOpenTripId(id); if (tool === 'ledger') setLedgerTripId(id); else if (tool === 'checklist') setChecklistTripId(id); else setJournalTripId(id) }} refreshVersion={tripRevision} /> : (
             <LoginPrompt message="登录后可以管理你的旅程和旅行记录。" onLogin={openAuth} />
           )) : null}
           {user && session ? <div hidden={tab !== 'ai'}><AiPlaceholder key={`${user.id}:${planningSessionKey}`} token={session.access_token} scope={planningScope} onApply={setPlanningScope} active={tab === 'ai'} onOpenNote={openNote} favoriteRevision={favoriteRevision} onOpenTrip={openTrip} sessionId={planningSessionId} /></div> : tab === 'ai' ? (
@@ -487,7 +495,10 @@ function TravelShell() {
             token={session.access_token}
             refreshVersion={tripRevision}
             onBack={closeTrips}
-            onOpenTrip={openTrip}
+            selectTool={tripToolSelection !== null}
+            backToHome={tripsFromHome}
+            onNewTrip={newPlanningSession}
+            onOpenTrip={(id) => { openTrip(id); if (tripToolSelection === 'ledger') setLedgerTripId(id); else if (tripToolSelection === 'checklist') setChecklistTripId(id); else if (tripToolSelection === 'journal') setJournalTripId(id) }}
           /> : publishedOpen ? <MyPublishedPage
             key={user.id}
             token={session.access_token}

@@ -89,6 +89,7 @@ test.describe('认证页面（移动端视口）', () => {
   test('首页真实行程入口与快捷记账', async ({ page }) => {
     test.skip(process.env.AITRAVEL_E2E_LOCAL_WRITES !== '1' || !process.env.AITRAVEL_E2E_PORT ||
       !/^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.VITE_API_PROXY_TARGET ?? ''), '需要隔离本地环境')
+    test.setTimeout(90_000)
     const email = `e2e-home-${Date.now()}@example.com`
     await signUpAndVerify(email, PASSWORD)
     await openLogin(page)
@@ -101,6 +102,22 @@ test.describe('认证页面（移动端视口）', () => {
     await page.getByRole('button', { name: '首页', exact: true }).click()
     await page.getByRole('button', { name: /查看全部/ }).click()
     await expect(page.getByRole('heading', { name: '已存行程' })).toBeVisible()
+    await page.getByRole('button', { name: '去规划行程' }).click()
+    await createIsolationTrip(page)
+    await page.getByRole('button', { name: '← 返回', exact: true }).click()
+    // Add a second list item to exercise selection; the chosen trip and ledger remain real local data.
+    await page.route(/\/api\/trips$/, async (route) => {
+      if (route.request().method() !== 'GET') return route.continue()
+      const response = await route.fetch()
+      const items = await response.json() as Array<{ id: number; title: string }>
+      await route.fulfill({ response, json: [{ ...items[0], id: -1, title: '另一段旅程' }, ...items] })
+    })
+    await page.getByRole('button', { name: '首页', exact: true }).click()
+    await expect(page.getByRole('button', { name: /另一段旅程/ })).toBeVisible()
+    await page.getByRole('button', { name: /记一笔/ }).click()
+    await expect(page.getByRole('heading', { name: '选择行程' })).toBeVisible()
+    await page.locator('.trip-card').filter({ hasText: '杭州 1 天行程' }).getByRole('button', { name: '选择' }).click()
+    await expect(page.getByRole('heading', { name: '旅行账本' })).toBeVisible()
   })
   test('展示登录页并校验邮箱格式', async ({ page }) => {
     await openLogin(page)

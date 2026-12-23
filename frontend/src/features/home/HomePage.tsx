@@ -13,6 +13,7 @@ interface HomePageProps {
   onOpenTab: (tab: HomeTab) => void
   onOpenDiscover: (city?: string) => void
   onOpenTrips: () => void
+  onChooseToolTrip: (tool: 'ledger' | 'checklist' | 'journal') => void
   onOpenTrip: (id: number) => void
   onOpenTool: (id: number, tool: 'ledger' | 'checklist' | 'journal') => void
   refreshVersion: number
@@ -22,7 +23,7 @@ const quickActions = [
   { label: '记一笔', hint: '随手记账', tone: 'grass', icon: 'wallet', cardColor: 'app-green' as const },
   { label: '行李清单', hint: '出发前检查', tone: 'sky', icon: 'list', cardColor: 'app-blue' as const },
   { label: '随途记', hint: '留住这一刻', tone: 'cream', icon: 'note', cardColor: 'app-yellow' as const },
-  { label: '小帮手', hint: '酒店与票务', tone: 'sky', icon: 'compass', cardColor: 'app-teal' as const },
+  { label: '我的旅程', hint: '查看已存行程', tone: 'sky', icon: 'compass', cardColor: 'app-teal' as const },
 ]
 
 function QuickIcon({ name }: { name: string }) {
@@ -56,7 +57,7 @@ function QuickIcon({ name }: { name: string }) {
   return <svg viewBox="0 0 24 24" aria-hidden="true">{paths[name]}</svg>
 }
 
-export function HomePage({ onOpenTab, onOpenDiscover, onOpenTrips, onOpenTrip, onOpenTool, refreshVersion }: HomePageProps) {
+export function HomePage({ onOpenTab, onOpenDiscover, onOpenTrips, onChooseToolTrip, onOpenTrip, onOpenTool, refreshVersion }: HomePageProps) {
   const { profile, user, session } = useAuth()
   const [trips, setTrips] = useState<TripSummary[] | null>(null)
   const [error, setError] = useState(false)
@@ -77,7 +78,7 @@ export function HomePage({ onOpenTab, onOpenDiscover, onOpenTrips, onOpenTrip, o
     if (index === 3) { onOpenTrips(); return }
     const tool = (['ledger', 'checklist', 'journal'] as const)[index]
     if (trips?.length === 1) onOpenTool(trips[0].id, tool)
-    else onOpenTrips()
+    else onChooseToolTrip(tool)
   }
 
   return (

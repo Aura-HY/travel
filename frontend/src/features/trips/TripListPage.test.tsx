@@ -33,13 +33,24 @@ describe('已存行程列表', () => {
     expect(await screen.findByRole('heading', { name: '还没有保存的行程' })).toBeInTheDocument()
   })
 
+  it('加载失败后可以重试，空态可直接前往规划', async () => {
+    api.fetchTrips.mockRejectedValueOnce(new Error('网络错误')).mockResolvedValueOnce([])
+    const onNewTrip = vi.fn()
+    render(<TripListPage token="test" onBack={vi.fn()} onOpenTrip={vi.fn()} onNewTrip={onNewTrip} selectTool />)
+    fireEvent.click(await screen.findByRole('button', { name: '重新加载' }))
+    expect(await screen.findByRole('heading', { name: '还没有保存的行程' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '去规划行程' }))
+    expect(onNewTrip).toHaveBeenCalled()
+  })
+
   it('删除前确认并从列表刷新', async () => {
     api.fetchTrips.mockResolvedValueOnce([trip]).mockResolvedValueOnce([])
     api.deleteTrip.mockResolvedValue(undefined)
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
     render(<TripListPage token="test" onBack={vi.fn()} onOpenTrip={vi.fn()} />)
     await screen.findByRole('heading', { name: '杭州 2 天行程' })
     fireEvent.click(screen.getByRole('button', { name: '删除' }))
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('行李清单、预算和回顾将永久删除'))
     await waitFor(() => expect(api.deleteTrip).toHaveBeenCalledWith('test', 7))
     expect(await screen.findByRole('heading', { name: '还没有保存的行程' })).toBeInTheDocument()
   })
