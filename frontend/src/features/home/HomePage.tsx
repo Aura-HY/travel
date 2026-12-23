@@ -1,15 +1,21 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button, Card } from 'animal-island-ui'
 import { TravelScene } from '../../components/TravelScene'
 import { useAuth } from '../auth/useAuth'
 import { DestinationCarousel } from './DestinationCarousel'
+import { fetchTrips } from '../../lib/trips'
+import type { TripSummary } from '../../lib/trips'
 
 type HomeTab = 'home' | 'discover' | 'ai' | 'me'
 
 interface HomePageProps {
   onOpenTab: (tab: HomeTab) => void
   onOpenDiscover: (city?: string) => void
+  onOpenTrips: () => void
+  onOpenTrip: (id: number) => void
+  onOpenTool: (id: number, tool: 'ledger' | 'checklist' | 'journal') => void
+  refreshVersion: number
 }
 
 const quickActions = [
@@ -50,14 +56,28 @@ function QuickIcon({ name }: { name: string }) {
   return <svg viewBox="0 0 24 24" aria-hidden="true">{paths[name]}</svg>
 }
 
-export function HomePage({ onOpenTab, onOpenDiscover }: HomePageProps) {
-  const { profile, user } = useAuth()
-  const [notice, setNotice] = useState<string | null>(null)
+export function HomePage({ onOpenTab, onOpenDiscover, onOpenTrips, onOpenTrip, onOpenTool, refreshVersion }: HomePageProps) {
+  const { profile, user, session } = useAuth()
+  const [trips, setTrips] = useState<TripSummary[] | null>(null)
+  const [error, setError] = useState(false)
+  const [reload, setReload] = useState(0)
   const nickname = profile?.nickname ?? user?.email?.split('@')[0] ?? '旅行者'
 
-  const openNewTrip = () => {
-    setNotice('新建旅程即将接入，先去看看旅行灵感吧。')
-    onOpenTab('discover')
+  useEffect(() => {
+    let active = true
+    if (!session?.access_token) return
+    fetchTrips(session.access_token).then((items) => {
+      if (active) { setTrips(items); setError(false) }
+    }).catch(() => { if (active) setError(true) })
+    return () => { active = false }
+  }, [session?.access_token, refreshVersion, reload])
+
+  const openNewTrip = () => onOpenTab('ai')
+  const openQuickAction = (index: number) => {
+    if (index === 3) { onOpenTrips(); return }
+    const tool = (['ledger', 'checklist', 'journal'] as const)[index]
+    if (trips?.length === 1) onOpenTool(trips[0].id, tool)
+    else onOpenTrips()
   }
 
   return (
@@ -79,17 +99,12 @@ export function HomePage({ onOpenTab, onOpenDiscover }: HomePageProps) {
           →
         </span>
       </button>
-      {notice ? (
-        <p className="auth-notice" role="status">
-          {notice}
-        </p>
-      ) : null}
 
       <ul className="quick-grid home-quick-grid" aria-label="快捷功能">
-        {quickActions.map((action) => (
+        {quickActions.map((action, index) => (
           <li key={action.label} className="quick-card-slot">
             <Card color={action.cardColor} hoverable className="library-quick-card">
-              <button type="button" className="quick-button" onClick={() => onOpenTab('ai')}>
+              <button type="button" className="quick-button" onClick={() => openQuickAction(index)}>
                 <span className={`icon-tile icon-tile--${action.tone}`}>
                   <QuickIcon name={action.icon} />
                 </span>
@@ -108,19 +123,23 @@ export function HomePage({ onOpenTab, onOpenDiscover }: HomePageProps) {
           <h2>我的旅程</h2>
           <p className="section-subtitle">每一趟，都值得慢慢记住</p>
         </div>
-        <Button type="text" size="small" onClick={() => onOpenTab('ai')}>
+        <Button type="text" size="small" onClick={onOpenTrips}>
           查看全部
         </Button>
       </div>
 
-      <div className="empty-state empty-state--compact">
+      {error ? <div className="empty-state empty-state--compact"><p role="alert">行程加载失败，请重试</p><button type="button" className="secondary-button" onClick={() => setReload((value) => value + 1)}>重新加载</button></div> : trips === null ? <p role="status">正在加载旅程…</p> : trips.length > 0 ? (
+        <button type="button" className="secondary-button full-width" onClick={() => onOpenTrip(trips[0].id)}>
+          {trips[0].title} · {trips[0].days} 天 →
+        </button>
+      ) : <div className="empty-state empty-state--compact">
         <span className="empty-orb" aria-hidden="true" />
         <h3>还没有旅程</h3>
         <p>从一句话开始，把想去的地方变成一段行程。</p>
         <Button type="default" block onClick={openNewTrip}>
           新建一段旅程
         </Button>
-      </div>
+      </div>}
 
       <div className="home-reminder">
         <span className="icon-tile icon-tile--grass">

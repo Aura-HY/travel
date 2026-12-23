@@ -394,6 +394,7 @@ function TravelShell() {
     setHistoryOpen(false)
     setPublishedOpen(false)
     setTripsOpen(true)
+    setTab('me')
     window.scrollTo(0, 0)
   }
 
@@ -469,7 +470,7 @@ function TravelShell() {
           {tab === 'discover' ? (
             <DiscoverPage key={discoverRevision} initialCity={discoverCity} onOpenNote={openNote} likeUpdate={likeUpdate} onPublish={openPublish} />
           ) : null}
-          {tab === 'home' ? (user ? <HomePage onOpenTab={changeTab} onOpenDiscover={openDiscover} /> : (
+          {tab === 'home' ? (user ? <HomePage key={user.id} onOpenTab={changeTab} onOpenDiscover={openDiscover} onOpenTrips={openTrips} onOpenTrip={openTrip} onOpenTool={(id, tool) => { setOpenTripId(id); if (tool === 'ledger') setLedgerTripId(id); else if (tool === 'checklist') setChecklistTripId(id); else setJournalTripId(id) }} refreshVersion={tripRevision} /> : (
             <LoginPrompt message="登录后可以管理你的旅程和旅行记录。" onLogin={openAuth} />
           )) : null}
           {user && session ? <div hidden={tab !== 'ai'}><AiPlaceholder key={`${user.id}:${planningSessionKey}`} token={session.access_token} scope={planningScope} onApply={setPlanningScope} active={tab === 'ai'} onOpenNote={openNote} favoriteRevision={favoriteRevision} onOpenTrip={openTrip} sessionId={planningSessionId} /></div> : tab === 'ai' ? (

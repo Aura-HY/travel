@@ -64,6 +64,22 @@ async function openLogin(page: import('@playwright/test').Page) {
 }
 
 test.describe('认证页面（移动端视口）', () => {
+  test('首页真实行程入口与快捷记账', async ({ page }) => {
+    test.skip(process.env.AITRAVEL_E2E_LOCAL_WRITES !== '1' || !process.env.AITRAVEL_E2E_PORT ||
+      !/^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.VITE_API_PROXY_TARGET ?? ''), '需要隔离本地环境')
+    const email = `e2e-home-${Date.now()}@example.com`
+    await signUpAndVerify(email, PASSWORD)
+    await openLogin(page)
+    await page.getByLabel('邮箱').fill(email)
+    await page.getByLabel('密码').fill(PASSWORD)
+    await page.getByRole('button', { name: '登录', exact: true }).click()
+    await expect(page.getByRole('button', { name: /新建旅程/ })).toBeVisible()
+    await page.getByRole('button', { name: /新建旅程/ }).click()
+    await expect(page.getByRole('heading', { name: 'AI 规划' })).toBeVisible()
+    await page.getByRole('button', { name: '首页', exact: true }).click()
+    await page.getByRole('button', { name: /查看全部/ }).click()
+    await expect(page.getByRole('heading', { name: '已存行程' })).toBeVisible()
+  })
   test('展示登录页并校验邮箱格式', async ({ page }) => {
     await openLogin(page)
 
