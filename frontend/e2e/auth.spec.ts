@@ -63,6 +63,28 @@ async function openLogin(page: import('@playwright/test').Page) {
   await page.getByRole('button', { name: '登录 / 注册' }).click()
 }
 
+async function createIsolationTrip(page: import('@playwright/test').Page) {
+  await page.getByRole('button', { name: 'AI规划' }).click()
+  await page.getByLabel('旅行需求').fill('杭州一天')
+  await page.route('**/api/planning/messages', async (route) => {
+    await route.fulfill({ status: 200, json: {
+      reply: '杭州一天慢游',
+      conditions: { destination: '杭州', days: 1, transport: '步行', date: null, budget: null, interests: null },
+      kind: 'itinerary', sources: [],
+      plan: { destination: '杭州', days: 1, transport: '步行', dayPlans: [
+        { day: 1, items: [{ title: '西湖', detail: '湖边散步', noteId: null }] },
+      ] },
+      tips: ['出发前请核验开放时间与票价。'], notice: null, options: [],
+    } })
+  }, { times: 1 })
+  await page.getByRole('button', { name: '发送', exact: true }).click()
+  await expect(page.getByText('杭州一天慢游')).toBeVisible()
+  const lifecycleResponse = page.waitForResponse((response) => /\/api\/trips\/\d+\/lifecycle$/.test(response.url()))
+  await page.getByRole('button', { name: '保存行程' }).click()
+  await expect(page.getByRole('heading', { name: '杭州 1 天行程' })).toBeVisible()
+  return lifecycleResponse
+}
+
 test.describe('认证页面（移动端视口）', () => {
   test('首页真实行程入口与快捷记账', async ({ page }) => {
     test.skip(process.env.AITRAVEL_E2E_LOCAL_WRITES !== '1' || !process.env.AITRAVEL_E2E_PORT ||
@@ -627,4 +649,81 @@ test.describe('认证页面（移动端视口）', () => {
     await expect(page.getByText('账本、清单或随途记有更新，当前回顾可能已过期。')).toHaveCount(0)
     await expect(page.locator('.retro-stat').filter({ hasText: '随途记' })).toContainText('2')
   })
+})
+
+test('私人图片与行程状态跨账号隔离', async ({ page }) => {
+  test.skip(process.env.AITRAVEL_E2E_LOCAL_WRITES !== '1' || !process.env.AITRAVEL_E2E_PORT ||
+    !/^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.VITE_API_PROXY_TARGET ?? ''), '需要隔离本地环境')
+  test.setTimeout(150_000)
+  const owner = `e2e-private-owner-${Date.now()}@example.com`
+  const other = `e2e-private-other-${Date.now()}@example.com`
+  await signUpAndVerify(owner, PASSWORD)
+  await openLogin(page)
+  await page.getByLabel('邮箱').fill(owner)
+  await page.getByLabel('密码', { exact: true }).fill(PASSWORD)
+  await page.getByRole('button', { name: '登录', exact: true }).click()
+  const ownerLifecycle = await createIsolationTrip(page)
+  expect(ownerLifecycle.status()).toBe(200)
+  const ownerLifecycleUrl = ownerLifecycle.url()
+  expect((await page.request.get(ownerLifecycleUrl)).status()).toBe(401)
+  await page.getByRole('button', { name: '开始旅行' }).click()
+  await expect(page.getByText('旅行状态：旅行中')).toBeVisible()
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: '结束旅行' }).click()
+  await expect(page.getByText('旅行状态：已结束')).toBeVisible()
+
+  await page.getByRole('button', { name: '随途记' }).click()
+  await page.getByLabel('随途记内容').fill('私人照片')
+  const uploaded = page.waitForResponse((response) => response.url().endsWith('/api/journal/images') && response.request().method() === 'POST')
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2nGQAAAAASUVORK5CYII=', 'base64')
+  await page.getByLabel('选择随途记图片').setInputFiles({ name: 'private.png', mimeType: 'image/png', buffer: png })
+  const imageUrl = ((await (await uploaded).json()) as { url: string }).url
+  await expect(page.getByText('已上传')).toBeVisible()
+  await page.getByRole('button', { name: '发布随途记' }).click()
+  const image = page.getByRole('img', { name: '随途记图片' })
+  await expect(image).toBeVisible()
+  await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0)).toBe(true)
+  expect((await page.request.get(imageUrl)).status()).toBe(401)
+  expect((await page.request.get(imageUrl.replace('/api/journal/images/', '/api/uploads/'))).status()).toBe(404)
+  await page.getByRole('button', { name: '← 返回行程' }).click()
+  await expect(page.getByText('旅行状态：已结束')).toBeVisible()
+  await page.getByRole('button', { name: '← 返回', exact: true }).click()
+  await page.getByRole('button', { name: '我的', exact: true }).click()
+  await page.getByRole('button', { name: '退出登录' }).click()
+
+  await signUpAndVerify(other, PASSWORD)
+  await openLogin(page)
+  await page.getByLabel('邮箱').fill(other)
+  await page.getByLabel('密码', { exact: true }).fill(PASSWORD)
+  await page.getByRole('button', { name: '登录', exact: true }).click()
+
+  // Keep the second account's actual Authorization header while requesting the first account's trip.
+  const lifecycleRoute = '**/api/trips/*/lifecycle'
+  await page.route(lifecycleRoute, (route) => route.continue({ url: ownerLifecycleUrl }))
+  const otherLifecycle = await createIsolationTrip(page)
+  expect(otherLifecycle.url()).toBe(ownerLifecycleUrl)
+  expect(otherLifecycle.status()).toBe(404)
+  await expect(page.getByText('行程状态加载失败')).toBeVisible()
+  await page.unroute(lifecycleRoute)
+  await page.getByRole('button', { name: '重试' }).click()
+  await expect(page.getByText('旅行状态：待出发')).toBeVisible()
+  const startRoute = '**/api/trips/*/lifecycle/start'
+  await page.route(startRoute, (route) => route.continue({ url: `${ownerLifecycleUrl}/start` }))
+  const deniedStart = page.waitForResponse((response) => response.url() === `${ownerLifecycleUrl}/start`)
+  await page.getByRole('button', { name: '开始旅行' }).click()
+  expect((await deniedStart).status()).toBe(404)
+  await expect(page.getByText('操作未完成，请重试')).toBeVisible()
+  await page.unroute(startRoute)
+
+  // Simulate an attacker knowing the first image URL; the image request itself remains real.
+  await page.route(/\/api\/trips\/\d+\/journal\?/, (route) => route.fulfill({ status: 200, json: {
+    items: [{ id: 1, tripId: null, content: '隔离测试', occurredAt: new Date().toISOString(), location: null,
+      type: '其他', elements: {}, images: [imageUrl], createdAt: new Date().toISOString() }],
+    page: 1, size: 20, hasMore: false,
+  } }))
+  const denied = page.waitForResponse((response) => response.url().endsWith(imageUrl), { timeout: 15_000 })
+  await page.getByRole('button', { name: '随途记' }).click()
+  expect((await denied).status()).toBe(404)
+  await expect(page.getByText('图片不可用')).toBeVisible()
+  await expect(page.getByRole('img', { name: '随途记图片' })).toHaveCount(0)
 })
