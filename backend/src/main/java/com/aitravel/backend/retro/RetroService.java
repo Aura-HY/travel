@@ -173,13 +173,16 @@ public class RetroService {
 				.append("项物品，已完成打包").append(computed.stats.get("checklistChecked")).append("项。");
 		builder.append("旅途中留下了").append(computed.stats.get("journalCount"))
 				.append("条随途记、").append(computed.stats.get("journalImages")).append("张照片。");
+		for (SelectedEntry entry : computed.selectedEntries) {
+			if (entry.contentSnippet() != null && !entry.contentSnippet().isBlank()) {
+				builder.append("\n\n旅途记录：“").append(entry.contentSnippet()).append("”。");
+			}
+		}
 		builder.append("回看这些记录，行程中的节奏、花费与心情都有了清晰的轮廓。")
 				.append("愿这段旅程成为继续出发的底气，也愿下一次出发依然从容。")
 				.append("出发前核验过的信息与旅途中的真实感受，都是这次旅行留下的珍贵注脚。")
 				.append("把照片与文字好好收藏，日后翻看时仍能想起当时的风景与同行的人。");
-		while (builder.length() < 300) {
-			builder.append("愿每一次记录都让旅行更有温度，也期待下一次重新出发。");
-		}
+		if (builder.length() < 300) builder.append("从整理行囊到沿途停留，每一项记录都为这段旅程留下了线索。下次出发时，可以回看这些安排，挑选喜欢的节奏，也可以为新的发现留出时间。旅途中的风景和细节，会随着每一次记录慢慢汇集成值得回味的故事。");
 		return builder.length() > 800 ? builder.substring(0, 800) : builder.toString();
 	}
 

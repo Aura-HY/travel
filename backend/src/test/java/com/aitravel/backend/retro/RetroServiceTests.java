@@ -63,6 +63,8 @@ class RetroServiceTests {
 		RetroView generated = retroService.generate(authUid, email, tripId);
 		assertTrue(generated.exists());
 		assertTrue(generated.content().length() >= 300 && generated.content().length() <= 800);
+		assertTrue(generated.content().contains("西湖边吃了一碗片儿川"));
+		assertFalse(generated.content().contains("愿每一次记录都让旅行更有温度，也期待下一次重新出发。"));
 		assertEquals(new BigDecimal("150.00"), new BigDecimal(generated.stats().get("ledgerTotal").toString()).setScale(2));
 		assertEquals(2, generated.stats().get("ledgerCount"));
 		assertEquals(3, generated.stats().get("checklistTotal"));
