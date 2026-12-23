@@ -16,6 +16,7 @@ export function TripDetailPage({ tripId, token, onBack, onOpenNote, onOpenLedger
   const [trip, setTrip] = useState<TripDetail | null>(null)
   const [day, setDay] = useState(1)
   const [weather, setWeather] = useState<WeatherResponse | null>(null)
+  const [weatherRetry, setWeatherRetry] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [lifecycle, setLifecycle] = useState<TripLifecycle | null>(null)
   const [lifecycleError, setLifecycleError] = useState<string | null>(null)
@@ -31,15 +32,19 @@ export function TripDetailPage({ tripId, token, onBack, onOpenNote, onOpenLedger
         if (controller.signal.aborted) return
         setTrip(data)
         setError(null)
-        if (data.destination) {
-          fetchWeather(data.destination, data.days, token)
-            .then((w) => { if (!controller.signal.aborted) setWeather(w) })
-            .catch(() => { if (!controller.signal.aborted) setWeather({ city: data.destination, available: false, current: null, forecast: [], notice: '实时天气暂不可用' }) })
-        }
       })
       .catch((reason) => { if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : '行程加载失败') })
     return () => controller.abort()
   }, [tripId, token, lifecycleRetry])
+
+  useEffect(() => {
+    if (!trip?.destination) return
+    let active = true
+    fetchWeather(trip.destination, trip.days, token)
+      .then((result) => { if (active) setWeather(result) })
+      .catch(() => { if (active) setWeather({ city: trip.destination, available: false, current: null, forecast: [], notice: '实时天气暂不可用' }) })
+    return () => { active = false }
+  }, [trip?.destination, trip?.days, token, weatherRetry])
 
   if (error || !trip) {
     return (
@@ -161,7 +166,7 @@ export function TripDetailPage({ tripId, token, onBack, onOpenNote, onOpenLedger
               </ul>
             ) : null}
           </>
-        ) : <p className="interaction-warn">{weather?.notice ?? '实时天气暂不可用'}</p>}
+        ) : <><p className="interaction-warn">{weather?.notice ?? '实时天气暂不可用'}</p><button type="button" className="text-button" onClick={() => { setWeather(null); setWeatherRetry((value) => value + 1) }}>重新查询天气</button></>}
       </section>
 
       {trip.plan.tips.length > 0 ? (

@@ -54,7 +54,7 @@ describe('行程详情', () => {
     fireEvent.click(screen.getByRole('button', { name: '第 1 天' }))
     fireEvent.click(screen.getByRole('button', { name: '西湖清晨，从断桥走到苏堤' }))
     expect(onOpenNote).toHaveBeenCalledWith(1)
-    expect(screen.getByText('实时天气暂不可用')).toBeInTheDocument()
+    expect(await screen.findByText('实时天气暂不可用')).toBeInTheDocument()
     expect(screen.getByText('出发前核验开放时间与票价。')).toBeInTheDocument()
   })
 
@@ -75,5 +75,14 @@ describe('行程详情', () => {
     render(<TripDetailPage tripId={7} token="test" onBack={vi.fn()} onOpenNote={vi.fn()} />)
     fireEvent.click(await screen.findByRole('button', { name: '重新加载' }))
     expect(await screen.findByRole('heading', { name: '杭州 2 天行程' })).toBeInTheDocument()
+  })
+
+  it('天气不可用时可重试且不丢失行程', async () => {
+    api.fetchWeather.mockResolvedValueOnce({ city: '杭州', available: false, current: null, forecast: [], notice: '天气暂不可用' })
+      .mockResolvedValueOnce({ city: '杭州', available: true, current: { condition: '晴', temperature: 22 }, forecast: [], notice: null })
+    render(<TripDetailPage tripId={7} token="test" onBack={vi.fn()} onOpenNote={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: '重新查询天气' }))
+    expect(await screen.findByText(/晴 22℃/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '杭州 2 天行程' })).toBeInTheDocument()
   })
 })

@@ -539,6 +539,10 @@ test.describe('认证页面（移动端视口）', () => {
       !/^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.VITE_API_PROXY_TARGET ?? ''),
       '需要显式启用隔离本地后端的数据库写操作测试')
     test.setTimeout(150_000)
+    let weatherReady = false
+    await page.route(/\/api\/weather\?/, (route) => route.fulfill({ status: 200, json: weatherReady
+      ? { city: '杭州', available: true, current: { condition: '晴', temperature: 22, windDirection: null }, forecast: [], notice: null }
+      : { city: '杭州', available: false, current: null, forecast: [], notice: '天气暂不可用' } }))
     const email = `e2e-journey-${Date.now()}@example.com`
     await signUpAndVerify(email, PASSWORD)
     await page.goto('/')
@@ -577,6 +581,11 @@ test.describe('认证页面（移动端视口）', () => {
     await expect(page.getByText('杭州两天慢游')).toBeVisible()
     await page.getByRole('button', { name: '保存行程' }).click()
     await expect(page.getByRole('heading', { name: '杭州 2 天行程' })).toBeVisible({ timeout: 15_000 })
+
+    await expect(page.getByText('天气暂不可用')).toBeVisible()
+    weatherReady = true
+    await page.getByRole('button', { name: '重新查询天气' }).click()
+    await expect(page.getByText('晴 22℃')).toBeVisible()
 
     await page.getByRole('button', { name: '开始旅行' }).click()
     await expect(page.getByText('旅行状态：旅行中')).toBeVisible()
