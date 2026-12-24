@@ -217,7 +217,7 @@ export function LedgerPage({ token, tripId, onBack }: {
                         </div>
                       ) : null}
                       <button type="button" className="text-button" disabled={busy}
-                        onClick={() => void run(() => deleteLedgerEntry(entry.id, token))}>删除</button>
+                        onClick={() => { if (window.confirm('删除这笔账单？删除后不可恢复。')) void run(() => deleteLedgerEntry(entry.id, token)) }}>删除</button>
                     </div>
                   </li>
                 ))}

@@ -14,6 +14,7 @@ export function RetroPage({ token, tripId, onBack }: {
   const [error, setError] = useState<string | null>(null)
   const [failedAction, setFailedAction] = useState<'load' | 'generate' | null>(null)
   const [busy, setBusy] = useState(false)
+  const [copyMessage, setCopyMessage] = useState<string | null>(null)
 
   const load = () => {
     setLoading(true)
@@ -45,6 +46,7 @@ export function RetroPage({ token, tripId, onBack }: {
     if (!skipConfirm && view?.exists && !window.confirm('重新生成会替换当前回顾内容，确定继续吗？')) return
     setBusy(true)
     setError(null)
+    setCopyMessage(null)
     setFailedAction(null)
     try {
       const next = await generateRetro(tripId, token)
@@ -58,6 +60,15 @@ export function RetroPage({ token, tripId, onBack }: {
   }
 
   const stats = view?.stats
+
+  const copyContent = async () => {
+    if (!view?.content) return
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable')
+      await navigator.clipboard.writeText(view.content)
+      setCopyMessage('回顾正文已复制')
+    } catch { setCopyMessage('复制失败，请长按正文手动复制') }
+  }
 
   return (
     <main className="app-shell retro-page" aria-label="行程回顾">
@@ -130,6 +141,8 @@ export function RetroPage({ token, tripId, onBack }: {
           <article className="retro-content">
             <h2>旅途小结</h2>
             <p>{view.content}</p>
+            {view.content ? <button type="button" className="text-button" onClick={() => void copyContent()}>复制回顾正文</button> : null}
+            {copyMessage ? <span role="status" className="form-hint">{copyMessage}</span> : null}
             {view.generatedAt ? (
               <span className="form-hint">生成于 {new Date(view.generatedAt).toLocaleString('zh-CN')}</span>
             ) : null}
