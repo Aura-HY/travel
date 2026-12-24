@@ -67,6 +67,8 @@ FAV-1 需要在 NOTE-2 增量 SQL 后按顺序应用 `supabase/snippets/20261221
 
 在上级目录 `旅行设计/` 运行一键验证：`node scripts/verify.mjs`（自动启动本地栈、重置迁移、启动 Redis，再跑前后端检查）。
 
+行程地图浏览器联调可使用 `frontend/e2e/support/map-upstream.cjs` 启动只监听本机 19741 的模拟上游，独立本地后端配置 `AMAP_BASE_URL=http://127.0.0.1:19741` 和仅供测试的非空 `AMAP_WEB_API_KEY`，并将数据库和认证指向本地。前端测试设置 `AITRAVEL_E2E_MAP_MOCK=1`、`AITRAVEL_E2E_LOCAL_WRITES=1`、独立 `AITRAVEL_E2E_PORT` 及指向该本地后端的 `VITE_API_PROXY_TARGET`，运行 `npx playwright test e2e/auth.spec.ts -g '行程地点与路线通过本地地图服务联调'`。此测试不请求真实地图服务，也不能证明生产地图配置可用。
+
 ## 视觉与交互基线（D-005）
 
 参考上级 `产品风格设计/风格设计.png`：年轻、简洁、略不规则的圆角卡片、小图标色块点缀；主色天空蓝 `#BFE2F4` / 草地绿 `#A9CA62`，墨色 `#1F2A30`。前端 tokens 位于 `frontend/src/index.css`，规范见上级 `.opencode/skills/frontend-design/SKILL.md`。

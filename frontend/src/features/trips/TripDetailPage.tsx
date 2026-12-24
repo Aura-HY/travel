@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { changeTripLifecycle, fetchTrip, fetchTripLifecycle, fetchWeather } from '../../lib/trips'
 import type { TripLifecycle } from '../../lib/trips'
 import type { TripDetail, TripSource, WeatherResponse } from '../../lib/trips'
+import { TripMap } from './TripMap'
 
 export function TripDetailPage({ tripId, token, onBack, onOpenNote, onOpenLedger, onOpenChecklist, onOpenJournal, onOpenRetro }: {
   tripId: number
@@ -114,15 +115,7 @@ export function TripDetailPage({ tripId, token, onBack, onOpenNote, onOpenLedger
         ))}
       </nav>
 
-      <section className="trip-map-card" aria-label="地图与路线">
-        <h2>地图与路线</h2>
-        <p>当前定位不可用，可先按文字安排浏览目的地；实时坐标与路线待地图服务配置后展示。</p>
-        {dayPlan ? (
-          <ul className="trip-map-points">
-            {dayPlan.items.map((item, index) => <li key={index}><strong>{item.title}</strong></li>)}
-          </ul>
-        ) : null}
-      </section>
+      {dayPlan ? <TripMap key={`${trip.id}:${dayPlan.day}`} items={dayPlan.items} city={trip.destination} token={token} /> : null}
 
       {dayPlan ? (
         <section className="trip-day" aria-label={`第 ${dayPlan.day} 天安排`}>

@@ -121,6 +121,15 @@
 .trip-map-card h2 { margin: 0 0 6px; font-size: .95rem; }
 .trip-map-card p { margin: 0 0 10px; color: var(--color-muted); font-size: .88rem; }
 .trip-map-points { display: grid; gap: 6px; margin: 0; padding-left: 20px; color: var(--color-muted); }
+.trip-map-diagram { display: block; width: 100%; margin: 10px 0; border-radius: 14px; background: var(--color-sky-soft); }
+.trip-map-diagram line { stroke: var(--color-grass); stroke-width: 3; stroke-dasharray: 5 4; }
+.trip-map-diagram circle { fill: var(--color-grass); stroke: white; stroke-width: 2; }
+.trip-map-diagram circle.is-selected { fill: var(--color-ink); }
+.trip-map-diagram text { font-size: 11px; font-weight: 700; fill: white; pointer-events: none; }
+.trip-map-modes { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.trip-map-link { display: inline-flex; align-items: center; min-height: 44px; }
+.trip-map-modes button[aria-pressed="true"] { background: var(--color-grass-soft); border-color: var(--color-grass); }
+.trip-route-list { display: grid; gap: 6px; padding-left: 20px; color: var(--color-muted); font-size: .88rem; }
 .trip-day { margin: 14px 0; }
 .trip-day h2 { margin: 0 0 8px; font-size: .95rem; }
 .trip-day-items { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }

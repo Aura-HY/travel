@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { TripDetailPage } from './TripDetailPage'
 
-const api = vi.hoisted(() => ({ fetchTrip: vi.fn(), fetchWeather: vi.fn(), fetchTripLifecycle: vi.fn(), changeTripLifecycle: vi.fn() }))
+const api = vi.hoisted(() => ({ fetchTrip: vi.fn(), fetchWeather: vi.fn(), fetchTripLifecycle: vi.fn(), changeTripLifecycle: vi.fn(), geocodePlace: vi.fn(), fetchRoute: vi.fn() }))
 vi.mock('../../lib/trips', () => api)
 
 const trip = {
@@ -33,6 +33,8 @@ const trip = {
 beforeEach(() => {
   api.fetchTrip.mockReset()
   api.fetchWeather.mockReset()
+  api.geocodePlace.mockReset().mockResolvedValue({ available: false, latitude: null, longitude: null })
+  api.fetchRoute.mockReset()
   api.fetchTrip.mockResolvedValue(trip)
   api.fetchTripLifecycle.mockResolvedValue({ status: 'planned' })
   api.changeTripLifecycle.mockResolvedValue({ status: 'active' })

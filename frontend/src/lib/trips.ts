@@ -110,3 +110,19 @@ export function deleteTrip(token: string, id: number): Promise<void> {
 export function fetchWeather(city: string, days: number, token: string): Promise<WeatherResponse> {
   return apiFetch<WeatherResponse>(`/weather?city=${encodeURIComponent(city)}&days=${days}`, token)
 }
+
+export type TravelMode = 'walking' | 'transit' | 'driving'
+export interface MapPoint { available: boolean; latitude: number | null; longitude: number | null; notice: string | null }
+export interface RouteEstimate { available: boolean; distanceMeters: number; durationMinutes: number; notice: string | null }
+
+export function geocodePlace(address: string, city: string, token: string, signal?: AbortSignal): Promise<MapPoint> {
+  const query = new URLSearchParams({ address, city })
+  return apiFetch(`/travel/geocode?${query}`, token, { signal })
+}
+
+export function fetchRoute(origin: { latitude: number; longitude: number }, destination: { latitude: number; longitude: number },
+  mode: TravelMode, city: string, token: string, signal?: AbortSignal): Promise<RouteEstimate> {
+  const query = new URLSearchParams({ originLat: String(origin.latitude), originLng: String(origin.longitude),
+    destLat: String(destination.latitude), destLng: String(destination.longitude), mode, city })
+  return apiFetch(`/travel/route?${query}`, token, { signal })
+}

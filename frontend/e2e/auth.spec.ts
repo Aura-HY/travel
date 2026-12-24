@@ -63,7 +63,7 @@ async function openLogin(page: import('@playwright/test').Page) {
   await page.getByRole('button', { name: '登录 / 注册' }).click()
 }
 
-async function createIsolationTrip(page: import('@playwright/test').Page) {
+async function createIsolationTrip(page: import('@playwright/test').Page, twoPoints = false) {
   await page.getByRole('button', { name: 'AI规划' }).click()
   await page.getByLabel('旅行需求').fill('杭州一天')
   await page.route('**/api/planning/messages', async (route) => {
@@ -72,7 +72,7 @@ async function createIsolationTrip(page: import('@playwright/test').Page) {
       conditions: { destination: '杭州', days: 1, transport: '步行', date: null, budget: null, interests: null },
       kind: 'itinerary', sources: [],
       plan: { destination: '杭州', days: 1, transport: '步行', dayPlans: [
-        { day: 1, items: [{ title: '西湖', detail: '湖边散步', noteId: null }] },
+        { day: 1, items: [{ title: '西湖', detail: '湖边散步', noteId: null }, ...(twoPoints ? [{ title: '灵隐寺', detail: '慢慢逛', noteId: null }] : [])] },
       ] },
       tips: ['出发前请核验开放时间与票价。'], notice: null, options: [],
     } })
@@ -752,4 +752,24 @@ test('私人图片与行程状态跨账号隔离', async ({ page }) => {
   expect((await denied).status()).toBe(404)
   await expect(page.getByText('图片不可用')).toBeVisible()
   await expect(page.getByRole('img', { name: '随途记图片' })).toHaveCount(0)
+})
+
+test('行程地点与路线通过本地地图服务联调', async ({ page }) => {
+  test.skip(process.env.AITRAVEL_E2E_MAP_MOCK !== '1' || process.env.AITRAVEL_E2E_LOCAL_WRITES !== '1' ||
+    !process.env.AITRAVEL_E2E_PORT || !/^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.VITE_API_PROXY_TARGET ?? ''),
+  '需要本地后端及隔离地图模拟服务')
+  test.setTimeout(90_000)
+  const email = `e2e-map-${Date.now()}@example.com`
+  await signUpAndVerify(email, PASSWORD)
+  await openLogin(page)
+  await page.getByLabel('邮箱').fill(email)
+  await page.getByLabel('密码', { exact: true }).fill(PASSWORD)
+  await page.getByRole('button', { name: '登录', exact: true }).click()
+  await createIsolationTrip(page, true)
+  await expect(page.getByRole('img', { name: '地点相对位置示意图' })).toBeVisible()
+  await expect(page.getByText(/西湖 → 灵隐寺：约 15 分钟/)).toBeVisible()
+  await page.getByRole('button', { name: '驾车' }).click()
+  await expect(page.getByText(/西湖 → 灵隐寺：约 8 分钟/)).toBeVisible()
+  await page.getByRole('button', { name: /2\. 灵隐寺/ }).click()
+  await expect(page.getByRole('button', { name: /2\. 灵隐寺/ })).toHaveAttribute('aria-pressed', 'true')
 })
