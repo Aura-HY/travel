@@ -7,6 +7,15 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.Flow;
+import java.util.concurrent.TimeUnit;
+import java.nio.ByteBuffer;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -74,6 +83,7 @@ public class TravelMapClient {
 			String origin = originLng + "," + originLat;
 			String destination = destLng + "," + destLat;
 			String url = baseUrl + path + "?key=" + key + "&origin=" + origin + "&destination=" + destination;
+			if ("/direction/driving".equals(path)) url += "&extensions=all";
 			if ("/direction/transit/integrated".equals(path)) {
 				url += "&city=" + URLEncoder.encode(city == null ? "北京" : city, StandardCharsets.UTF_8) + "&strategy=0";
 			}
@@ -95,7 +105,8 @@ public class TravelMapClient {
 			}
 			int durationMinutes = durationSeconds / 60;
 			Long distanceMeters = longField(first.path("distance"));
-			return new RouteInfo(distanceMeters == null ? 0 : distanceMeters, durationMinutes);
+			List<List<MapPoint>> geometry = routeGeometry(first, "transit".equals(mode));
+			return new RouteInfo(distanceMeters == null ? 0 : distanceMeters, durationMinutes, geometry);
 		}
 		catch (Exception exception) {
 			return null;
@@ -104,6 +115,114 @@ public class TravelMapClient {
 
 	public boolean configured() {
 		return !key.isEmpty();
+	}
+
+	private List<List<MapPoint>> routeGeometry(JsonNode route, boolean transit) {
+		List<List<MapPoint>> paths = new ArrayList<>();
+		try {
+			if (!transit) appendSteps(route.path("steps"), paths);
+			else {
+				JsonNode segments = route.path("segments");
+				if (!segments.isArray()) return List.of();
+				for (JsonNode segment : segments) {
+					int before = paths.size();
+					JsonNode walking = segment.path("walking"), walkingSteps = walking.path("steps");
+					if (walkingSteps.isArray() && !walkingSteps.isEmpty()) appendSteps(walkingSteps, paths);
+					else if (walking.isObject() && !walking.isEmpty() && !"0".equals(walking.path("distance").asText())) return List.of();
+					JsonNode bus = segment.path("bus"), buslines = bus.path("buslines");
+					if (buslines.isArray() && !buslines.isEmpty()) appendPolyline(buslines.get(0).path("polyline"), paths);
+					else if (bus.isObject() && !bus.isEmpty()) return List.of();
+					if (segment.path("railway").isObject() || segment.path("taxi").isObject()) return List.of();
+					if (paths.size() == before) return List.of();
+				}
+			}
+			return paths;
+		} catch (IllegalArgumentException ignored) { return List.of(); }
+	}
+
+	private void appendSteps(JsonNode steps, List<List<MapPoint>> paths) {
+		if (!steps.isArray() || steps.isEmpty()) throw new IllegalArgumentException();
+		for (JsonNode step : steps) appendPolyline(step.path("polyline"), paths);
+	}
+
+	private void appendPolyline(JsonNode value, List<List<MapPoint>> paths) {
+		if (!value.isTextual() || paths.size() >= 200) throw new IllegalArgumentException();
+		String[] pairs = value.asText().split(";", -1);
+		if (pairs.length < 2 || pairs.length > 2000 || paths.stream().mapToInt(List::size).sum() + pairs.length > 4000) throw new IllegalArgumentException();
+		List<MapPoint> points = new ArrayList<>();
+		for (String pair : pairs) {
+			String[] parts = pair.split(",", -1);
+			if (parts.length != 2) throw new IllegalArgumentException();
+			double lng = Double.parseDouble(parts[0]), lat = Double.parseDouble(parts[1]);
+			MapPoint point = new MapPoint(lat, lng);
+			if (!validPoint(point)) throw new IllegalArgumentException();
+			points.add(point);
+		}
+		paths.add(points);
+	}
+
+	public byte[] staticMap(List<MapPoint> markers, List<List<MapPoint>> geometry, int selected) {
+		if (key.isEmpty() || markers == null || markers.isEmpty() || markers.size() > 8 || geometry == null || geometry.size() > 4) return null;
+		if (selected < 0 || selected >= markers.size()) return null;
+		if (markers.stream().anyMatch(point -> !validPoint(point)) || geometry.stream().anyMatch(path -> path == null || path.size() < 2 || path.size() > 100 || path.stream().anyMatch(point -> !validPoint(point)))) return null;
+		try {
+			StringBuilder markerValue = new StringBuilder();
+			for (int i = 0; i < markers.size(); i++) {
+				if (i > 0) markerValue.append('|');
+				markerValue.append(i == selected ? "mid,0x1F2A30," : "mid,0xA9CA62,").append(i + 1).append(':').append(formatPoint(markers.get(i)));
+			}
+			StringBuilder pathValue = new StringBuilder();
+			for (List<MapPoint> path : geometry) {
+				if (!pathValue.isEmpty()) pathValue.append('|');
+				pathValue.append("5,0x459AC8,1,,:");
+				for (int i = 0; i < path.size(); i++) {
+					if (i > 0) pathValue.append(';');
+					pathValue.append(formatPoint(path.get(i)));
+				}
+			}
+			String url = baseUrl + "/staticmap?key=" + URLEncoder.encode(key, StandardCharsets.UTF_8)
+					+ "&size=600*360&markers=" + URLEncoder.encode(markerValue.toString(), StandardCharsets.UTF_8)
+					+ (geometry.isEmpty() ? "" : "&paths=" + URLEncoder.encode(pathValue.toString(), StandardCharsets.UTF_8));
+			if (url.length() > 8000) return null;
+			HttpRequest request = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(10)).GET().build();
+			CompletableFuture<HttpResponse<byte[]>> pending = client.sendAsync(request, info -> new LimitedImageBody());
+			try {
+				HttpResponse<byte[]> response = pending.get(12, TimeUnit.SECONDS);
+				String type = response.headers().firstValue("content-type").orElse("").toLowerCase();
+				if (response.statusCode() != 200 || !type.startsWith("image/png")) return null;
+				byte[] image = response.body();
+				return image.length >= 8 && image[0] == (byte) 0x89 && image[1] == 0x50
+						&& image[2] == 0x4e && image[3] == 0x47 ? image : null;
+			} finally { if (!pending.isDone()) pending.cancel(true); }
+		} catch (Exception ignored) { return null; }
+	}
+
+	private static final class LimitedImageBody implements HttpResponse.BodySubscriber<byte[]> {
+		private final CompletableFuture<byte[]> result = new CompletableFuture<>();
+		private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+		private Flow.Subscription subscription;
+		@Override public CompletionStage<byte[]> getBody() { return result; }
+		@Override public void onSubscribe(Flow.Subscription value) { subscription = value; value.request(1); }
+		@Override public void onNext(List<ByteBuffer> buffers) {
+			for (ByteBuffer buffer : buffers) {
+				if (buffer.remaining() > 2 * 1024 * 1024 - bytes.size()) {
+					subscription.cancel(); result.completeExceptionally(new IOException("地图图片过大")); return;
+				}
+				byte[] chunk = new byte[buffer.remaining()]; buffer.get(chunk); bytes.writeBytes(chunk);
+			}
+			subscription.request(1);
+		}
+		@Override public void onError(Throwable error) { result.completeExceptionally(error); }
+		@Override public void onComplete() { result.complete(bytes.toByteArray()); }
+	}
+
+	private boolean validPoint(MapPoint point) {
+		return point != null && Double.isFinite(point.latitude()) && Math.abs(point.latitude()) <= 90
+				&& Double.isFinite(point.longitude()) && Math.abs(point.longitude()) <= 180;
+	}
+
+	private String formatPoint(MapPoint point) {
+		return String.format(java.util.Locale.ROOT, "%.6f,%.6f", point.longitude(), point.latitude());
 	}
 
 	private static Integer intField(JsonNode node) {
@@ -159,6 +278,6 @@ public class TravelMapClient {
 	public record MapPoint(double latitude, double longitude) {
 	}
 
-	public record RouteInfo(long distanceMeters, int durationMinutes) {
+	public record RouteInfo(long distanceMeters, int durationMinutes, List<List<MapPoint>> geometry) {
 	}
 }
