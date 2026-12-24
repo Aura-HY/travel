@@ -1,4 +1,4 @@
-import { apiFetch } from './api'
+import { API_BASE, apiFetch } from './api'
 
 export interface TripItem {
   title: string
@@ -113,7 +113,17 @@ export function fetchWeather(city: string, days: number, token: string): Promise
 
 export type TravelMode = 'walking' | 'transit' | 'driving'
 export interface MapPoint { available: boolean; latitude: number | null; longitude: number | null; notice: string | null }
-export interface RouteEstimate { available: boolean; distanceMeters: number; durationMinutes: number; notice: string | null }
+export interface GeoCoordinate { latitude: number; longitude: number }
+export interface RouteEstimate { available: boolean; distanceMeters: number; durationMinutes: number; notice: string | null; geometry?: GeoCoordinate[][] }
+
+export async function fetchStaticMap(markers: GeoCoordinate[], geometry: GeoCoordinate[][], selected: number,
+  token: string, signal?: AbortSignal): Promise<Blob> {
+  const response = await fetch(`${API_BASE}/travel/map`, { method: 'POST', signal,
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ markers, geometry, selected }) })
+  if (!response.ok || !response.headers.get('content-type')?.startsWith('image/png')) throw new Error('地图暂不可用')
+  return response.blob()
+}
 
 export function geocodePlace(address: string, city: string, token: string, signal?: AbortSignal): Promise<MapPoint> {
   const query = new URLSearchParams({ address, city })

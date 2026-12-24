@@ -122,6 +122,7 @@
 .trip-map-card p { margin: 0 0 10px; color: var(--color-muted); font-size: .88rem; }
 .trip-map-points { display: grid; gap: 6px; margin: 0; padding-left: 20px; color: var(--color-muted); }
 .trip-map-diagram { display: block; width: 100%; margin: 10px 0; border-radius: 14px; background: var(--color-sky-soft); }
+.trip-real-map { display: block; width: 100%; height: auto; margin: 10px 0; border-radius: 14px; }
 .trip-map-diagram line { stroke: var(--color-grass); stroke-width: 3; stroke-dasharray: 5 4; }
 .trip-map-diagram circle { fill: var(--color-grass); stroke: white; stroke-width: 2; }
 .trip-map-diagram circle.is-selected { fill: var(--color-ink); }

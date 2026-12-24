@@ -8,7 +8,10 @@ http.createServer((req, res) => {
     result = { status: '1', geocodes: [{ location: url.searchParams.get('address') === '西湖' ? '120.1,30.2' : '120.2,30.3' }] }
   } else if (url.pathname.startsWith('/direction/')) {
     const duration = url.pathname.endsWith('/driving') ? '480' : '900'
-    result = { status: '1', route: { paths: [{ duration, distance: '2500' }], transits: [{ duration, distance: '2500' }] } }
+    result = { status: '1', route: { paths: [{ duration, distance: '2500', steps: [{ polyline: '120.1,30.2;120.2,30.3' }] }], transits: [{ duration, distance: '2500', segments: [{ walking: { steps: [{ polyline: '120.1,30.2;120.2,30.3' }] } }] }] } }
+  } else if (url.pathname === '/staticmap') {
+    const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2nGQAAAAASUVORK5CYII=', 'base64')
+    res.writeHead(200, { 'content-type': 'image/png' }); res.end(image); return
   } else { res.writeHead(404); res.end(); return }
   res.writeHead(200, { 'content-type': 'application/json' })
   res.end(JSON.stringify(result))
